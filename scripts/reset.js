@@ -40,4 +40,4 @@ const store = openStore(path.join(ROOT, ".genesis", "genesis.db"));
 store.append({ kind: "system", payload: { message: "fresh store created by reset", archived_as: hasState ? name : null } });
 store.close();
 console.log("fresh store ready at .genesis/genesis.db");
-console.log("next: npm run dashboard, open the /auth link it prints, then run /genesis <idea> in one chat per idea.");
+console.log("next: run /genesis <idea> in one chat per idea; /genesis-status shows where each stands.");

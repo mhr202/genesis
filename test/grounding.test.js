@@ -1,6 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { openStore } from "../mcp/store.js";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { temporalFlags, summarizeFlags, validateFinding, today, todayUtc } from "../mcp/grounding.js";
@@ -72,9 +74,16 @@ describe("finding validation", () => {
 });
 
 describe("context hook", () => {
-  test("UserPromptSubmit hook prints today's date as context", () => {
-    const r = spawnSync("node", ["--no-warnings", path.resolve(".claude/hooks/context.js")], { input: "{}", encoding: "utf8" });
-    assert.equal(r.status, 0); assert.match(r.stdout, new RegExp(`Today is ${today()}`));
+  test("UserPromptSubmit hook prints today's date as context once Genesis is in use, and nothing before", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "genesis-context-"));
+    try {
+      const run = () => spawnSync("node", ["--no-warnings", path.resolve(".claude/hooks/context.js")], { input: "{}", encoding: "utf8", env: { ...process.env, GENESIS_STATE_DIR: dir } });
+      const before = run();
+      assert.equal(before.status, 0); assert.equal(before.stdout, "", "a project without a store gets no context line");
+      openStore(path.join(dir, "genesis.db")).close();
+      const r = run();
+      assert.equal(r.status, 0); assert.match(r.stdout, new RegExp(`Today is ${today()}`));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     const s = JSON.parse(fs.readFileSync(".claude/settings.json", "utf8")); assert.ok(s.hooks.UserPromptSubmit?.[0]?.hooks?.[0]?.command.includes("context.js"));
   });
 });

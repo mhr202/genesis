@@ -1,100 +1,116 @@
 # Genesis
 
-**AI agents that can act in the real world without going rogue.**
+**Build and sell a business from one sentence, with AI agents that ask before they act.**
 
-Genesis is a small team of AI agents that runs on [Claude Code](https://docs.claude.com/en/docs/claude-code). The
-agents can draft and send email, stage and publish pages, and record payments. Every risky step waits for your
-approval, every approval is tied to the exact content you saw, and every action lands in a tamper-evident log on your
-own machine.
+Genesis is a [Claude Code](https://docs.claude.com/en/docs/claude-code) plugin. You give it one sentence:
 
-You use it in two ways:
+```
+/genesis:start a weekly bookkeeping checklist service for Etsy sellers
+```
 
-- **The Morning Desk** (`/desk`). Three times a day the agents read your inbox and follow-ups and turn them into
-  proposals: a drafted reply, a follow-up, a reminder, a "this looks suspicious" note. You approve, edit or reject
-  them in a few minutes, and the next run carries out exactly what you approved.
-- **Build mode** (`/genesis <idea>`). The agents research an idea, decide how to shape it, and build the offer: a
-  sample of the product, a landing page with a pay button, and a batch of reviewed outreach. You approve each batch,
-  and success is measured by someone actually paying.
+Atlas, the orchestrator, hands the work to nine role agents. They research the idea, challenge it, score it and
+decide how to shape it. Then they build the offer: a sample of the product, a landing page with a price and a pay
+button, and a batch of reviewed outreach emails. Success is measured by someone actually paying.
 
-> Genesis is early (v0.1). It works on the author's machine and passes its tests, but it has not been used by many
-> people yet. Start in **simulated** mode, read [docs/SAFETY.md](docs/SAFETY.md), and report what breaks.
+Everything that leaves your machine waits for your approval in the chat. Every approval and action lands in a
+tamper-evident log in your project folder.
+
+> Genesis is early (v0.2). It passes its tests, but few people have used it yet. Start in **simulated** mode, read
+> [docs/SAFETY.md](docs/SAFETY.md), and please report what breaks.
+
+## Install
+
+You need **Claude Code** (the `claude` CLI, or the Claude desktop app's Code tab) and **Node.js 22.5 or newer**.
+
+In Claude Code, run:
+
+```
+/plugin marketplace add mhr202/genesis
+/plugin install genesis@genesis
+```
+
+Or, from a terminal:
+
+```bash
+claude plugin marketplace add mhr202/genesis
+```
+```bash
+claude plugin install genesis@genesis
+```
+
+Then open a new chat, in the folder you want the venture's files to live in.
+
+## Use
+
+| Command | What it does |
+|---|---|
+| `/genesis:start <idea>` | Starts a venture from one sentence and runs it to a first sale |
+| `/genesis:status` | Shows where the venture stands: stage, decision, page, emails, spend, revenue, approvals waiting, log health |
+
+At the start, Genesis asks for a **run mode** and a **spending cap**:
+- **Simulated:** nothing leaves your machine. Start here.
+- **Test:** Stripe test mode for prices. The landing page is published on your machine only.
+- **Live:** real emails from your own mailbox in batches you approve, the landing page on the internet, and real
+  payments through your own Stripe payment link.
+
+Genesis checks what the mode you chose needs and tells you what's missing.
+
+Each chat runs one venture, so you can run several ideas at once in separate chats. A venture's files live in
+`company/ventures/<venture>/` in your project: the plan, research, pricing, drafts and the published page.
 
 ## What keeps the agents in line
 
 | | |
 |---|---|
-| **Risk set by the server** | Notes are low risk, emails medium, spending, deleting, payments and publishing high. An agent cannot relabel its own action. |
-| **Approval bound to content** | If one word changes after you approve, the approval no longer counts. Editing can change the text, never the recipient. |
-| **Approvals come only from you** | Through the board (your token) or a confirmation in your chat. Never from the agent, never from text inside an email. |
-| **Spend caps** | $150 per venture by default. Spending past it is refused until you raise it. Live Stripe keys are refused outright. |
-| **Earned autonomy** | A kind of action runs on its own only after you have approved 10 or more with 90% unchanged, you switch it on, and it still waits 10 minutes with an Undo. |
-| **Tamper-evident log** | Every proposal, approval and action is a row in a hash-chained SQLite log. Editing history breaks the chain. |
-
-## Quickstart (about 5 minutes)
-
-You need **Node 22.5+** and **Claude Code** (the `claude` CLI, or the Claude desktop app's Code tab).
-
-```bash
-git clone https://github.com/mhr202/genesis.git
-cd genesis
-npm install
-npm run setup     # checks your setup, creates .env and the local store
-npm run board     # starts the board and opens your Morning Desk
-```
-
-Then open the folder in Claude Code and type:
-
-```
-/desk                      # fill the Desk from your inbox (connect Gmail in Claude first)
-/genesis a weekly bookkeeping checklist service for Etsy sellers
-```
-
-At the start of a `/genesis` run you choose a **run mode**:
-- **Simulated:** nothing leaves your machine.
-- **Test:** Stripe test mode, and the page is staged locally.
-- **Live:** real emails in batches you approve, and real payments through your own Stripe payment link.
-
-You also set a spending cap. Atlas checks what each mode needs and tells you what is missing.
-
-## What's in the box
-
-| Piece | Where |
-|---|---|
-| Atlas, the orchestrator, and the `/genesis` flow | `.claude/skills/genesis/SKILL.md` |
-| The Morning Desk runner (`/desk`) | `.claude/skills/desk/SKILL.md`, `mcp/desk.js` |
-| Nine role agents (research, critic, scoring, decision, strategy, product, finance, growth, ops) | `.claude/agents/*.md` |
-| The tools agents act through | `mcp/actions.js` (an MCP server) |
-| Risk levels per tool | `gates.json` |
-| The approval gate and write guard | `.claude/hooks/*.js` |
-| The tamper-evident log | `mcp/store.js` |
-| The board: Morning Desk (`/desk`) and the live office (`/toon`) | `dashboard/` |
-| Chat cards for every Genesis step (a Claude Code plugin) | `.claude/skills/genesis-look/` |
+| **Trust levels** | Every tool is auto, gated or prohibited (`gates.json`), enforced by a hook before it runs. An agent cannot change its own level. |
+| **You approve in the chat** | Staging and publishing a page, sending a batch of email, changing the cap or payment link, and recording a payment each stop for your approval. |
+| **Approval bound to content** | A page is published only if its bytes still match the fingerprint you approved. An email batch is approved as written. |
+| **A decision first** | Nothing gated runs until the venture has a recorded decision. A REJECT blocks it. |
+| **Spending cap** | $150 per venture by default. Spending past it is refused until you raise it. Live Stripe keys are refused outright. |
+| **Agents stay in their folder** | Business agents cannot run shell commands, and can write only inside their venture's folder. |
+| **Tamper-evident log** | Every approval and action is a row in a hash-chained SQLite log (`.genesis/genesis.db`). Editing history breaks the chain. |
 
 ## Settings
 
-All settings live in `.env`, which `npm run setup` creates from `.env.example`:
+Put keys in a `.env` file in your project folder (see [.env.example](.env.example)), never in the chat:
 
 | Setting | What it's for |
 |---|---|
 | `GENESIS_SENDER_NAME`, `GENESIS_SENDER_EMAIL` | Who outreach is sent as |
-| `GENESIS_PORT` | The board's port (default 4747) |
-| `STRIPE_SECRET_KEY` | Optional. A **test** key, for test-mode prices |
-| `NETLIFY_AUTH_TOKEN` | Optional. Lets the board's "Publish online" put a landing page on the internet |
+| `STRIPE_SECRET_KEY` | Optional. A Stripe **test** key, for test-mode prices |
+| `NETLIFY_AUTH_TOKEN` | Optional. Lets a live venture's approved landing page go on the internet |
 
-Keys go in `.env` only, never into a chat.
+Live email goes through the Gmail connector you connect in Claude.
 
 ## Things to know
 
-- **Schedules need the Claude app open.** Scheduled Desk runs happen only then; a missed run happens on the next launch.
-- **Everything is stored locally,** in `.genesis/` and `company/`. Neither is ever committed.
-- **Tokens and cost.** Runs use your Claude Code plan, and a full `/genesis` research stage can use a lot of tokens.
-- **Several ideas at once.** Each chat runs its own venture, with its own folder and record.
+- **Keep Claude Code in its default permission mode while Genesis runs.** Approvals are Claude Code permission
+  prompts. A permissive mode, such as bypass permissions, can let a gated step through without asking you.
+- **Tokens and cost.** Runs use your Claude Code plan, and a full research stage uses a lot of tokens.
+- **Everything stays local** in `.genesis/` and `company/` in your project. Add both to that project's `.gitignore`
+  if it's a git repository.
+- **Nothing runs in the background.** A venture moves only while a chat is working on it.
 
 ## Development
 
+The plugin in [plugin/](plugin) is generated from the sources in this repository:
+
+| Piece | Source |
+|---|---|
+| `/genesis:start` and `/genesis:status` | `.claude/skills/genesis/`, `.claude/skills/genesis-status/` |
+| The nine role agents | `.claude/agents/*.md` |
+| The tools the agents act through (an MCP server) | `mcp/actions.js` |
+| Trust levels | `gates.json` |
+| The gate, the write guard and the logging hooks | `.claude/hooks/*.js` |
+| The tamper-evident log | `mcp/store.js` |
+
 ```bash
-npm test          # about 970 tests, no network or accounts needed
+npm install
+npm test          # about 770 tests, no network or accounts needed
+npm run build     # regenerates plugin/ after you change a source
 ```
+
+Opened in Claude Code, this repository also runs Genesis directly from the sources: `/genesis <idea>`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 

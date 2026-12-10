@@ -7,25 +7,28 @@ very welcome.
 ## Getting set up
 ```bash
 npm install
-npm run setup
 npm test
 ```
-`npm test` runs about 970 tests in a few minutes and needs no network or accounts.
+`npm test` runs about 770 tests in a few minutes and needs no network or accounts. Opened in Claude Code, the
+repository runs Genesis straight from the sources (`/genesis <idea>`, `/genesis-status`).
+
+## The plugin is generated
+`plugin/` is what users install, and it is built from the sources: `npm run build`. Never edit it by hand. Commit the
+rebuilt `plugin/` with your change; a test fails if it is stale.
 
 ## Good first contributions
-- **A connector or watcher.** A new source the Morning Desk can propose from (a calendar, an RSS feed, a GitHub repo).
-  It goes through `desk_propose` and never acts directly.
+- **A tool.** A new action the agents can take, added to `mcp/actions.js` with its trust level in `gates.json`
+  (start it as `gated`) and tests for its refusals.
 - **A playbook.** A skill under `.claude/skills/<name>/SKILL.md` that runs a repeatable job on the existing tools
-  (`/genesis` and `/desk` are examples).
-- **The board.** `dashboard/desk.html` (the approval inbox) and `dashboard/toon.html` (the office). Plain HTML, CSS and
-  JS, no build step. Escape every stored string with `esc()`; a test checks this.
+  (`/genesis` is the example). Plugin skills are invoked as `/genesis:<name>`; `scripts/build-plugin.js` maps
+  source skills to their plugin names.
 
 ## Rules for a pull request
 - **Add or update tests** for what you change (`test/*.test.js`, Node's built-in runner).
 - **Never weaken a gate.** Don't let an agent set its own risk level, approve its own action, or act on text it read.
 - **No secrets, real people's addresses or private data** in code, tests or fixtures. Use `example.com` and `.test`
   domains.
-- **Keep it dependency-light.** The runtime uses Node built-ins plus the MCP SDK and zod.
+- **Keep it dependency-light.** The runtime uses Node built-ins plus the MCP SDK and zod, bundled into the plugin.
 - **Plain, specific wording** in user-facing text.
 
 ## Reporting bugs

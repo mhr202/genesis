@@ -23,7 +23,6 @@ import * as REG from "../mcp/registry.js";
 import * as M from "../mcp/messaging.js";
 import * as T from "../mcp/transport.js";
 import * as C from "../mcp/collaboration.js";
-import * as MC from "../mcp/missioncontrol.js";
 
 const PROJECT = process.cwd();
 const HOOK = (f) => path.join(PROJECT, ".claude", "hooks", f);
@@ -1852,8 +1851,8 @@ describe("10. [runtime-evidence] the two demonstrations produced real runtime co
 // ---------------------------------------------------------------------------------------------------------------
 // Phase 4.9 Step 9, finding S-CITE-1. The act() wrapper used to end its reply with `event_id: r.event_id` — the
 // id of the `kind:"action"` row for the tool call — which overwrote the `event_id` the handler had just put in
-// the same object: the `kind:"lifecycle"` row recording the thing that happened. Mission Control's timeline is
-// built from lifecycle rows and does not read action rows at all (mcp/missioncontrol.js timeline()), so for all
+// the same object: the `kind:"lifecycle"` row recording the thing that happened. The founder-facing timeline was
+// built from lifecycle rows and did not read action rows at all, so for all
 // 70 collaboration actions in the Phase 4.9 Scenario B store the id handed to the agent resolved through no
 // founder-facing surface. These tests pin both halves of the repair and both must fail against the old line.
 // ---------------------------------------------------------------------------------------------------------------
@@ -1874,11 +1873,6 @@ describe("11. [fixture] Phase 4.9 S-CITE-1: the id an agent is given to cite is 
     assert.equal(call.kind, "action");
     assert.equal(call.action, "open_task");
 
-    // The point of the finding: only one of the two resolves through the founder-facing view.
-    const tl = F.withStore((s) => MC.timeline(MC.snapshot(s, { sprintId: F.sprint }), { limit: 1000 }));
-    const ids = new Set(tl.entries.map((e) => e.event_id));
-    assert.ok(ids.has(r.data.event_id), "the id named for citation is not in the timeline Mission Control serves");
-    assert.ok(!ids.has(r.data.action_event_id), "the action row is in the timeline, so this test no longer discriminates");
   }));
 
   test("a tool whose handler returns no inner id keeps the action row as event_id, so existing citations still resolve", withF({}, async (F) => {

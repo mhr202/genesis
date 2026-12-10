@@ -1,0 +1,186 @@
+{
+  "_comment": "Controlled capability vocabulary (ADR-005). Roles and skills may only claim ids listed here; keywords drive task-text inference in select_specialist. Adding an id is a reviewed code change.",
+  "market-research": {
+    "label": "Evidence-grounded market research",
+    "keywords": [
+      "market size",
+      "competitor",
+      "competitors",
+      "demand",
+      "pricing evidence",
+      "sources",
+      "research",
+      "customer problem"
+    ]
+  },
+  "opportunity-evaluation": {
+    "label": "Scoring an opportunity against criteria",
+    "keywords": [
+      "evaluate",
+      "evaluation",
+      "score",
+      "criteria",
+      "opportunity"
+    ]
+  },
+  "critical-review": {
+    "label": "Independent critique of evidence and assumptions",
+    "keywords": [
+      "critique",
+      "challenge",
+      "assumptions",
+      "weaknesses"
+    ]
+  },
+  "decision-synthesis": {
+    "label": "Synthesising a sprint decision",
+    "keywords": [
+      "decision",
+      "proceed",
+      "reject",
+      "pivot",
+      "validate cheaply"
+    ]
+  },
+  "business-strategy": {
+    "label": "Business model, segment, offer and channel",
+    "keywords": [
+      "business model",
+      "segment",
+      "offer",
+      "positioning",
+      "channel",
+      "naming"
+    ]
+  },
+  "product-delivery": {
+    "label": "Landing page and first deliverable",
+    "keywords": [
+      "landing page",
+      "deliverable",
+      "prototype",
+      "site",
+      "sample issue"
+    ]
+  },
+  "growth-outreach": {
+    "label": "Outreach lists and email campaigns",
+    "keywords": [
+      "outreach",
+      "leads",
+      "prospects",
+      "email campaign",
+      "cold email"
+    ]
+  },
+  "finance-operations": {
+    "label": "Pricing setup, spend and revenue bookkeeping",
+    "keywords": [
+      "pricing",
+      "stripe product",
+      "p&l",
+      "spend",
+      "revenue",
+      "unit economics"
+    ]
+  },
+  "customer-support": {
+    "label": "Replies, FAQ and customer qualification",
+    "keywords": [
+      "support",
+      "faq",
+      "replies",
+      "customer reply",
+      "qualify"
+    ]
+  },
+  "security-threat-modeling": {
+    "label": "Security architecture and threat modelling",
+    "keywords": [
+      "security",
+      "threat model",
+      "attack surface",
+      "vulnerability",
+      "vulnerabilities",
+      "authentication",
+      "authorization",
+      "injection",
+      "secrets",
+      "secret"
+    ]
+  },
+  "accessibility-review": {
+    "label": "Accessibility conformance review",
+    "keywords": [
+      "accessibility",
+      "a11y",
+      "wcag",
+      "screen reader",
+      "contrast",
+      "keyboard navigation"
+    ]
+  },
+  "ux-review": {
+    "label": "Usability and user-experience review",
+    "keywords": [
+      "ux",
+      "usability",
+      "user experience",
+      "onboarding",
+      "conversion flow",
+      "navigation",
+      "signup flow"
+    ]
+  },
+  "payments-integration": {
+    "label": "Payment provider integration review",
+    "keywords": [
+      "payments",
+      "payment",
+      "stripe",
+      "checkout",
+      "subscription",
+      "billing",
+      "refund",
+      "invoice",
+      "pci",
+      "webhook",
+      "webhooks"
+    ]
+  },
+  "cloud-infrastructure": {
+    "label": "Hosting, deployment and operations architecture",
+    "keywords": [
+      "cloud",
+      "infrastructure",
+      "hosting",
+      "deployment",
+      "aws",
+      "gcp",
+      "azure",
+      "dns",
+      "cdn",
+      "scaling",
+      "uptime",
+      "backup",
+      "backups"
+    ]
+  },
+  "regulatory-research": {
+    "label": "Industry rules, licensing and compliance research",
+    "keywords": [
+      "regulation",
+      "regulations",
+      "regulatory",
+      "compliance",
+      "gdpr",
+      "hipaa",
+      "licensing",
+      "license",
+      "tax rules",
+      "legal requirements",
+      "industry rules",
+      "can-spam"
+    ]
+  }
+}

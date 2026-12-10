@@ -1,0 +1,13 @@
+{
+  "name": "genesis",
+  "owner": { "name": "mhr202" },
+  "metadata": { "description": "Genesis: build and sell a business from one sentence with AI agents that ask before they act." },
+  "plugins": [
+    {
+      "name": "genesis",
+      "source": "./plugin",
+      "description": "Build and sell a business from one sentence with a team of AI agents that cannot go rogue: approvals for everything that leaves your machine, a spending cap, and a tamper-evident log.",
+      "category": "productivity"
+    }
+  ]
+}

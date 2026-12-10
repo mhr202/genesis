@@ -1,6 +1,6 @@
 // Multitenancy: several chats run different ideas against one store at the same time. Each chat's MCP server and
 // hooks carry its session id; the store resolves `current_sprint` per session, each venture writes into its own
-// folder, the guard keeps a chat's agents inside that folder, and the dashboard shows one venture at a time.
+// folder, and the guard keeps a chat's agents inside that folder.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -113,47 +113,5 @@ describe("guard: a chat's agents write only inside its venture", () => {
       assert.equal(guard("chat-A", path.join(company, "ventures", a, "site", "index.html")), "deny", "publishing stays founder-gated");
       assert.equal(guard("chat-Z", path.join(company, "ventures", a, "plan.md")), "deny", "an unbound chat may not write into a venture");
     } finally { await A.stop(); await B.stop(); t.cleanup(); }
-  });
-});
-
-describe("dashboard: one venture at a time", () => {
-  let t, company, A, B, dash, sa, sb;
-  const PORT = 4900 + Math.floor(Math.random() * 90), TOKEN = "t".repeat(40);
-  const get = (p) => fetch(`http://127.0.0.1:${PORT}${p}`, { headers: { Authorization: `Bearer ${TOKEN}` } }).then((r) => r.json());
-  before(async () => {
-    t = tmpDb("genesis-ten-dash-"); company = path.join(t.dir, "company"); fs.mkdirSync(company);
-    A = startServer({ stateDir: t.dir, companyDir: company, env: { GENESIS_SESSION_ID: "chat-A" } });
-    await A.call("ping");
-    B = startServer({ stateDir: t.dir, companyDir: company, env: { GENESIS_SESSION_ID: "chat-B" } });
-    sa = (await A.call("begin_sprint", { agent: "atlas", name: "Alpha", idea: "alpha idea" })).data.sprint_id;
-    sb = (await B.call("begin_sprint", { agent: "atlas", name: "Beta", idea: "beta idea" })).data.sprint_id;
-    await A.call("post_feed", { agent: "atlas", text: "a1" }); await A.call("post_feed", { agent: "atlas", text: "a2" });
-    await B.call("post_feed", { agent: "atlas", text: "b1" });
-    fs.writeFileSync(path.join(company, "ventures", sa, "plan.md"), "# Alpha plan\n");
-    fs.writeFileSync(path.join(company, "ventures", sb, "plan.md"), "# Beta plan\n");
-    dash = spawn("node", ["--no-warnings", path.resolve("dashboard/server.js")], { env: { ...process.env, GENESIS_STATE_DIR: t.dir, GENESIS_COMPANY_DIR: company,
-      GENESIS_PORT: String(PORT), GENESIS_DASHBOARD_MODE: "development", GENESIS_DASHBOARD_TOKEN: TOKEN }, stdio: "ignore" });
-    for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PORT}/toon`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
-  });
-  after(async () => { dash?.kill(); await A.stop(); await B.stop(); t.cleanup(); });
-
-  test("/api/ventures lists both, each with its idea and its chat", async () => {
-    const v = await get("/api/ventures");
-    const ids = v.ventures.map((x) => x.sprint_id);
-    assert.ok(ids.includes(sa) && ids.includes(sb));
-    const alpha = v.ventures.find((x) => x.sprint_id === sa);
-    assert.equal(alpha.idea, "alpha idea"); assert.equal(alpha.chats, 1); assert.equal(alpha.has_folder, true);
-  });
-
-  test("/state, /api/desk and the feed are scoped to the chosen venture", async () => {
-    assert.equal((await get(`/state?sprint=${sa}`)).feed, 2);
-    assert.equal((await get(`/state?sprint=${sb}`)).feed, 1);
-    const da = await get(`/api/desk?sprint=${sa}`), db = await get(`/api/desk?sprint=${sb}`);
-    assert.deepEqual(da.files.map((f) => f.title), ["Alpha plan"]);
-    assert.deepEqual(db.files.map((f) => f.title), ["Beta plan"]);
-    const file = await get(`/api/desk/file?sprint=${sb}&file=plan.md`);
-    assert.match(file.text, /Beta/);
-    const none = await get("/api/threads?sprint=sprint-2099-01-01-nothing");
-    assert.equal(none.threads.length, 0, "an unknown venture is empty, never another venture's data");
   });
 });

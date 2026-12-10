@@ -39,12 +39,13 @@ Post to the feed (`post_feed`, agent `product`) when you start, when the name is
 Steps:
 1. **Name** — run `check_domain` on each candidate from `company/strategy.md`. Pick the first likely-available one (or the strongest taken one with a modifier). Record the choice in `company/plan.md`.
 2. **Landing page** — write a complete, self-contained `index.html` (inline CSS, no external deps, mobile-friendly) with: a sharp headline for the customer, the offer, both prices, a signup form (`<form>` that posts nowhere yet, with name + email), and a "what you get" section with real specifics. Save it to `company/landing.html`.
-   Do **not** write into `company/site/` — that is the directory the dashboard serves publicly at `/site/`, publishing
-   to it is the founder's decision, and the guard hook denies the write (Phase 4.9 finding A-M1). The only route to it
-   is step 4.
+   Do **not** write into any `site/` folder: it holds the published page, publishing is the founder's decision, and
+   the guard hook denies the write (Phase 4.9 finding A-M1). The only route to it is step 4.
 3. **First deliverable** — produce the real first unit of value in `company/deliverable/` (for a newsletter: 3 full sample issues; for a tool: a working one-page demo; for a service: a one-pager + intake form). Make it genuinely good — it's what converts the first customer.
-4. **Deploy** — call `deploy_site` with the full HTML from `company/landing.html`. `deploy_site` is what writes
-   `company/site/index.html`, and only after the founder approves. This is founder-gated; say in the feed that you're requesting deploy approval and why it's safe (static page, no real data collected yet).
+4. **Stage** — call `deploy_site` with the full HTML from `company/landing.html`. It stages the page and returns its
+   digest (`artifact_hash`); it publishes nothing. This is founder-gated; say in the feed that you're staging the page
+   and why it's safe (static page, no real data collected yet). Return the digest: Atlas publishes it with
+   `publish_site`, which the founder approves.
 
 Return a short summary: chosen name + domain status, the site path, the deliverable path, and anything the founder should look at.
 

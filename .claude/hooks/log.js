@@ -6,7 +6,7 @@
 // lifecycle row is always written first; instance handling never suppresses it.
 // Phase 4.4 (ADR-008): the same payloads give transport claims their runtime evidence (runtime started / stopped /
 // session ended). A COMPLETED specialist instance resumed by an admitted claim is reactivated before binding.
-import { MCP_PREFIX, GATES_FILE, readInput, fallback, withStore, attribution } from "./_shared.js";
+import { MCP_PREFIX, GATES_FILE, readInput, fallback, withStore, attribution, inUse } from "./_shared.js";
 import { correlationId } from "../../mcp/common.js";
 import { isReplayNote } from "../../mcp/store.js"; // B-L2: the replay note is recognised by the store's own predicate, not by matching its prose here
 import { today } from "../../mcp/grounding.js";
@@ -14,6 +14,8 @@ import * as R from "../../mcp/recruitment.js";
 import * as T from "../../mcp/transport.js";
 
 const input = readInput();
+// Installed as a plugin, this hook fires in every project. Until Genesis has been used here there is nothing to log.
+if (!inUse()) process.exit(0);
 const event = input.hook_event_name || "unknown";
 const tool = input.tool_name ? String(input.tool_name).replace(MCP_PREFIX, "") : null;
 const args = input.tool_input ?? {};

@@ -1,14 +1,12 @@
 {
   "name": "genesis-agents",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Agents that can act in the real world without going rogue: approvals bound to exact content, risk tiers, spend caps and a tamper-evident log. Runs on Claude Code.",
+  "description": "Genesis: a Claude Code plugin that builds and sells a business from one sentence with AI agents that ask before they act.",
   "type": "module",
   "scripts": {
-    "setup": "node --no-warnings scripts/setup.js",
-    "board": "node --no-warnings scripts/board.js",
+    "build": "node --no-warnings scripts/build-plugin.js",
     "test": "env -u CLAUDE_CODE_SESSION_ID -u GENESIS_SESSION_ID node --no-warnings --test \"test/**/*.test.js\"",
-    "dashboard": "GENESIS_DASHBOARD_MODE=development node --no-warnings dashboard/server.js",
     "mcp": "node --no-warnings mcp/actions.js",
     "outreach": "node --no-warnings scripts/outreach.js",
     "reset": "node --no-warnings scripts/reset.js",
@@ -32,11 +30,15 @@
     "url": "https://github.com/mhr202/genesis.git"
   },
   "keywords": [
-    "ai-agents",
     "claude-code",
+    "claude-code-plugin",
+    "ai-agents",
     "mcp",
     "human-in-the-loop",
-    "audit-log",
-    "approvals"
-  ]
+    "approvals",
+    "audit-log"
+  ],
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
 }

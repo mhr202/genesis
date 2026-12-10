@@ -105,7 +105,17 @@ describe("log.js and gate resolution", () => {
   before(() => { t = tmpDb("genesis-log-"); env = { GENESIS_STATE_DIR: t.dir }; });
   after(() => t.cleanup());
 
+  test("before Genesis is used in a project, the lifecycle hooks record nothing and create nothing", () => {
+    const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "genesis-dormant-"));
+    const e = { ...env, GENESIS_STATE_DIR: path.join(fresh, ".genesis"), GENESIS_COMPANY_DIR: path.join(fresh, "company") };
+    run("log.js", { hook_event_name: "SubagentStart", session_id: "S0", agent_type: "general-purpose", agent_id: "X" }, e);
+    run("log.js", { hook_event_name: "SessionEnd", session_id: "S0" }, e);
+    run("agent.js", { hook_event_name: "PreToolUse", session_id: "S0", tool_name: "Agent", tool_input: { subagent_type: "general-purpose", prompt: "p", description: "d" } }, e);
+    assert.deepEqual(fs.readdirSync(fresh), [], "a project that never used Genesis gets no .genesis/ or company/ folder");
+  });
+
   test("SubagentStart/Stop and PostToolUse are recorded as lifecycle events with attribution", () => {
+    openStore(t.db).close(); // Genesis is in use here: the store exists
     run("log.js", { hook_event_name: "SubagentStart", session_id: "S2", agent_type: "finance", agent_id: "F1" }, env);
     run("log.js", { hook_event_name: "PostToolUse", session_id: "S2", agent_type: "finance", agent_id: "F1", tool_name: MCP("post_feed"), tool_input: { agent: "finance", text: "t" }, tool_response: {} }, env);
     const life = openStore(t.db).events({ kind: "lifecycle" });

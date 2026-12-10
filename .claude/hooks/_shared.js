@@ -3,12 +3,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { PROJECT_DIR, STATE, COMPANY, GATES_FILE, STORE_FILE, inUse, plainTool, plainAgent } from "../../mcp/paths.js";
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-export const STATE = process.env.GENESIS_STATE_DIR || path.join(ROOT, ".genesis");
-export const COMPANY = process.env.GENESIS_COMPANY_DIR || path.join(ROOT, "company");
-export const GATES_FILE = process.env.GENESIS_GATES_FILE || path.join(ROOT, "gates.json");
+export { STATE, COMPANY, GATES_FILE, inUse };
+// Relative paths in a hook payload are the project's (the folder Claude Code runs in).
+export const ROOT = PROJECT_DIR;
 export const MCP_PREFIX = "mcp__genesis-actions__";
 
 // The hook payload carries the chat's session_id. withStore binds the store to it so `current_sprint` is that
@@ -16,6 +15,13 @@ export const MCP_PREFIX = "mcp__genesis-actions__";
 let INPUT = null;
 export function readInput() {
   try { INPUT = JSON.parse(fs.readFileSync(0, "utf8")); } catch { INPUT = {}; }
+  // Installed as a plugin, Claude Code reports Genesis tools and agents with the plugin's prefix
+  // (mcp__plugin_genesis_genesis-actions__ping, genesis:research). Every rule and record uses the plain names.
+  if (INPUT && typeof INPUT === "object") {
+    if (INPUT.tool_name) INPUT.tool_name = plainTool(INPUT.tool_name);
+    if (INPUT.agent_type) INPUT.agent_type = plainAgent(INPUT.agent_type);
+    if (INPUT.tool_input && typeof INPUT.tool_input.subagent_type === "string") INPUT.tool_input.subagent_type = plainAgent(INPUT.tool_input.subagent_type);
+  }
   return INPUT;
 }
 
@@ -30,7 +36,7 @@ export function fallback(record) {
 
 export async function withStore(fn) {
   let mod, store;
-  try { mod = await import("../../mcp/store.js"); store = mod.openStore(path.join(STATE, "genesis.db")); store.useSession?.(INPUT?.session_id ?? process.env.GENESIS_SESSION_ID ?? null); }
+  try { mod = await import("../../mcp/store.js"); store = mod.openStore(STORE_FILE); store.useSession?.(INPUT?.session_id ?? process.env.GENESIS_SESSION_ID ?? null); }
   catch (e) { return { ok: false, error: `store unavailable: ${e.message}` }; }
   try { return { ok: true, value: fn(store, mod) }; }
   catch (e) { return { ok: false, error: `store write failed: ${e.message}` }; }

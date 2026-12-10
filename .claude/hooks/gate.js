@@ -45,8 +45,8 @@ if (Array.isArray(allowedAgents) && !permitted(allowedAgents, caller)) { decisio
 // Build mode (a venture's `sprint_op` is "build"): the decision shapes the offer instead of stopping the run, so
 // only NO_DECISION and REJECT block, and every gated action still asks the founder. VALIDATE CHEAPLY in build mode
 // means "test demand with money": a landing page, a deposit link and a batch of reviewed emails are the cheap test.
-const DECISION_BLOCKED = ["deploy_site", "send_email", "charge_customer", "send_email_batch", "record_payment"];
-const VALIDATE_CHEAPLY_BLOCKED = ["deploy_site", "charge_customer"]; // send_email still gated, not hard-blocked
+const DECISION_BLOCKED = ["deploy_site", "publish_site", "send_email", "charge_customer", "send_email_batch", "record_payment"];
+const VALIDATE_CHEAPLY_BLOCKED = ["deploy_site", "publish_site", "charge_customer"]; // send_email still gated, not hard-blocked
 let rejectBlock = null;
 if (DECISION_BLOCKED.includes(tool) && decision !== "deny") {
   const decisionCheck = await withStore((store) => {

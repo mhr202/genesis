@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "genesis-actions": {
+      "command": "node",
+      "args": [
+        "--no-warnings",
+        "${CLAUDE_PLUGIN_ROOT}/server/actions.mjs"
+      ]
+    }
+  }
+}

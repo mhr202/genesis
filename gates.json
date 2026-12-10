@@ -21,11 +21,9 @@
   "send_email_batch": "gated",
   "record_payment": "gated",
   "configure_venture": "gated",
-  "desk_propose": "auto",
-  "desk_list": "auto",
-  "desk_due": "auto",
-  "desk_record_execution": "auto",
-  "desk_decide": "gated",
+  "publish_site": "gated",
+  "record_sends": "auto",
+  "venture_status": "auto",
   "allowed_agents": {
     "begin_sprint": [
       "atlas"
@@ -263,6 +261,12 @@
       "critic",
       "decision",
       "@specialists"
+    ],
+    "publish_site": [
+      "atlas"
+    ],
+    "record_sends": [
+      "atlas"
     ]
   },
   "record_evaluation": "auto",

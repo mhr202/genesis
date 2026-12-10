@@ -16,10 +16,6 @@
       "mcp__genesis-actions__use_venture",
       "mcp__genesis-actions__list_ventures",
       "mcp__genesis-actions__readiness",
-      "mcp__genesis-actions__desk_propose",
-      "mcp__genesis-actions__desk_list",
-      "mcp__genesis-actions__desk_due",
-      "mcp__genesis-actions__desk_record_execution",
       "mcp__genesis-actions__grounding_check",
       "mcp__genesis-actions__record_research",
       "mcp__genesis-actions__list_research",
@@ -58,7 +54,9 @@
       "mcp__genesis-actions__close_task",
       "mcp__genesis-actions__escalate",
       "mcp__genesis-actions__resolve_escalation",
-      "mcp__genesis-actions__collaboration_inspect"
+      "mcp__genesis-actions__collaboration_inspect",
+      "mcp__genesis-actions__venture_status",
+      "mcp__genesis-actions__record_sends"
     ],
     "deny": [
       "Edit(.genesis/**)",

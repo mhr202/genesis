@@ -1,7 +1,7 @@
 // Build mode: the decision shapes the offer instead of stopping the run; the founder sets a spend cap and a
 // payment link once and approves in batches. Covers the server tools (begin_sprint settings, the spend cap,
-// configure_venture, send_email_batch, record_payment), the gate hook's build-mode rule, and the dashboard's
-// founder-only "publish online" path against a fake Netlify.
+// configure_venture, send_email_batch, record_sends, record_payment, venture_status) and the gate hook's build-mode
+// rule. Publishing (locally and on Netlify) is covered in test/publish-site.test.js.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -83,6 +83,24 @@ describe("build mode: venture settings, spend cap, batch email, payments", () =>
     assert.equal(r.data.live, true); assert.equal(r.data.approved, 1);
     assert.ok(fs.existsSync(path.join(company, "ventures", live, "outbox")), "the approved batch is saved in the venture folder");
     assert.ok(!fs.existsSync(path.join(company, "ventures", live, "outbox", "sent.jsonl")), "nothing is recorded as sent");
+
+    // After the Gmail connector sends the approved email, record_sends puts it in the ledger. A send that matches no
+    // approved batch (different subject) is refused, and nothing is recorded.
+    const sent = { to: email(3).to, subject: email(3).subject, organization: email(3).organization, message_id: "msg-0001", thread_id: "thr-0001" };
+    const bad = await srv.call("record_sends", { agent: "atlas", batch: "live-1", sends: [{ ...sent, subject: "Something never approved" }], idempotency_key: "sends-live-bad" }, { as: "atlas" });
+    assert.equal(bad.ok, false); assert.match(bad.text, /NOT_APPROVED/);
+    assert.ok(!fs.existsSync(path.join(company, "ventures", live, "outreach", "ledger.json")), "a refused send records nothing");
+    const ok = await srv.call("record_sends", { agent: "atlas", batch: "live-1", sends: [sent], idempotency_key: "sends-live-1" }, { as: "atlas" });
+    assert.equal(ok.ok, true, ok.text); assert.equal(ok.data.recorded, 1);
+    const again = await srv.call("record_sends", { agent: "atlas", batch: "live-1", sends: [sent], idempotency_key: "sends-live-2" }, { as: "atlas" });
+    assert.equal(again.data.recorded, 0); assert.equal(again.data.already_recorded, 1);
+
+    // venture_status sums it up for /genesis:status.
+    const st = (await srv.call("venture_status", {})).data;
+    assert.equal(st.venture, live); assert.equal(st.run_mode, "live");
+    assert.equal(st.emails.batches_approved, 1); assert.equal(st.emails.sends_recorded, 1);
+    assert.equal(st.stage, "outreach approved"); assert.equal(st.log_intact, true);
+    assert.ok(st.other_ventures.length >= 1, "the other ventures in this project are listed");
   });
 });
 
@@ -108,48 +126,5 @@ describe("gate hook: build mode lets a cheap-validation venture build and sell",
       assert.equal(run("deploy_site"), "deny", "REJECT still blocks in build mode");
       s.close();
     } finally { t.cleanup(); }
-  });
-});
-
-describe("dashboard: publish online is founder-only and goes to Netlify", () => {
-  let t, company, srv, dash, fake, calls = [], sprint;
-  const PORT = 4910 + Math.floor(Math.random() * 60), FAKE = PORT + 70, TOKEN = "d".repeat(40);
-  before(async () => {
-    t = tmpDb("genesis-build-pub-"); company = path.join(t.dir, "company"); fs.mkdirSync(company);
-    srv = startServer({ stateDir: t.dir, companyDir: company, env: { GENESIS_SESSION_ID: "chat-pub" } });
-    sprint = (await srv.call("begin_sprint", { agent: "atlas", name: "Pub shop" })).data.sprint_id;
-    fake = http.createServer((req, res) => {
-      let body = []; req.on("data", (c) => body.push(c)); req.on("end", () => {
-        calls.push({ method: req.method, url: req.url, auth: req.headers.authorization, size: Buffer.concat(body).length });
-        res.setHeader("Content-Type", "application/json");
-        if (req.method === "POST" && req.url === "/api/v1/sites") return res.end(JSON.stringify({ id: "site-1", ssl_url: "https://pub-shop.netlify.app" }));
-        if (req.method === "POST" && req.url === "/api/v1/sites/site-1/deploys") { const sha = JSON.parse(Buffer.concat(body).toString()).files["/index.html"]; return res.end(JSON.stringify({ id: "dep-1", required: [sha], ssl_url: "https://pub-shop.netlify.app" })); }
-        if (req.method === "PUT" && req.url === "/api/v1/deploys/dep-1/files/index.html") return res.end(JSON.stringify({ ok: true }));
-        res.statusCode = 404; res.end("{}");
-      });
-    }).listen(FAKE, "127.0.0.1");
-    dash = spawn("node", ["--no-warnings", path.resolve("dashboard/server.js")], { stdio: "ignore", env: { ...process.env, GENESIS_STATE_DIR: t.dir, GENESIS_COMPANY_DIR: company,
-      GENESIS_PORT: String(PORT), GENESIS_DASHBOARD_MODE: "development", GENESIS_DASHBOARD_TOKEN: TOKEN, NETLIFY_AUTH_TOKEN: "nfp_fake_token", NETLIFY_API_BASE: `http://127.0.0.1:${FAKE}` } });
-    for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PORT}/toon`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
-  });
-  after(async () => { dash?.kill(); fake?.close(); await srv.stop(); t.cleanup(); });
-
-  test("a staged page is published locally and online with one founder action; nothing without the token", async () => {
-    const html = "<!doctype html><html><body><h1>Pub shop</h1>" + "x".repeat(300) + "</body></html>";
-    const digest = crypto.createHash("sha256").update(html).digest("hex");
-    fs.mkdirSync(path.join(t.dir, "pending-site"), { recursive: true });
-    fs.writeFileSync(path.join(t.dir, "pending-site", `${digest}.html`), html);
-    const post = (headers) => fetch(`http://127.0.0.1:${PORT}/promote`, { method: "POST", headers: { "Content-Type": "application/json", Origin: `http://127.0.0.1:${PORT}`, ...headers }, body: JSON.stringify({ digest, sprint, public: true }) });
-    assert.equal((await post({})).status, 401, "no dashboard token, no publishing");
-    assert.equal(calls.length, 0);
-    const r = await post({ Authorization: `Bearer ${TOKEN}` });
-    const j = await r.json();
-    assert.equal(r.status, 200, JSON.stringify(j));
-    assert.equal(j.public.url, "https://pub-shop.netlify.app");
-    assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), ["POST /api/v1/sites", "POST /api/v1/sites/site-1/deploys", "PUT /api/v1/deploys/dep-1/files/index.html"]);
-    assert.ok(calls.every((c) => c.auth === "Bearer nfp_fake_token"));
-    assert.ok(!JSON.stringify(j).includes("nfp_fake_token"), "the Netlify token never comes back");
-    const sites = await (await fetch(`http://127.0.0.1:${PORT}/api/sites?sprint=${sprint}`, { headers: { Authorization: `Bearer ${TOKEN}` } })).json();
-    assert.equal(sites.public_hosting, true); assert.equal(sites.public_url, "https://pub-shop.netlify.app");
   });
 });

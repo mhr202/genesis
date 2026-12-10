@@ -40,11 +40,10 @@ if (tool === "Bash") {
   const p = args.file_path ?? args.notebook_path ?? "";
   target = p ? realResolve(path.resolve(input.cwd || ROOT, p)) : "";
   const allowedRoot = realResolve(COMPANY) + path.sep;
-  // Phase 4.9 finding A-H3/A-M1: company/site/ is what the dashboard serves at /site, unauthenticated, and
-  // deploy_site is a founder-gated tool. A subagent that wrote the file itself put a page on that surface
-  // without the gate ever firing — demonstrated, not theorised (phase49-security-gatebypass.mjs). The rest of
-  // company/ stays writable; this is the narrowest cut that restores the gate. The only way a page reaches the
-  // served directory is now through deploy_site.
+  // Phase 4.9 finding A-H3/A-M1: a site/ folder holds the published page, and publishing is founder-gated. A subagent
+  // that wrote the file itself published a page without the gate ever firing — demonstrated, not theorised
+  // (phase49-security-gatebypass.mjs). The rest of company/ stays writable; this is the narrowest cut that restores
+  // the gate. The only way a page reaches a site/ folder is publish_site, with the digest the founder approved.
   const siteRoot = realResolve(path.join(COMPANY, "site")) + path.sep;
   // Phase 4.9 finding S-GUARD-1: the message used to name the allowed root as the literal string "company/"
   // and echo back the unresolved argument, so an agent writing to <ROOT>/company while GENESIS_COMPANY_DIR
@@ -52,7 +51,7 @@ if (tool === "Bash") {
   // predicate below is unchanged; only what the refusal says about itself is.
   if (!p) reason = `GUARD: ${agentType} agents may only write under ${allowedRoot} (no path was given).`;
   else if (!target.startsWith(allowedRoot)) reason = `GUARD: ${agentType} agents may only write under ${allowedRoot} (attempted ${target}, from the argument ${p}).`;
-  else if (target.startsWith(siteRoot) || /[\\/]ventures[\\/][^\\/]+[\\/]site[\\/]/.test(target)) reason = `GUARD: ${siteRoot} is the directory the dashboard serves publicly, and publishing to it is founder-gated. ${agentType} agents may not write there directly (attempted ${target}). Write the page anywhere else under ${allowedRoot} and pass its HTML to deploy_site, which asks the founder.`;
+  else if (target.startsWith(siteRoot) || /[\\/]ventures[\\/][^\\/]+[\\/]site[\\/]/.test(target)) reason = `GUARD: ${siteRoot} is the directory that holds the published page (as does every venture's site/ folder), and publishing is founder-gated. ${agentType} agents may not write there directly (attempted ${target}). Write the page anywhere else under ${allowedRoot} and pass its HTML to deploy_site; Atlas publishes it with publish_site, which asks the founder.`;
 }
 
 // Tenancy: a chat bound to a venture writes only inside company/ventures/<its sprint>/. A chat with no venture may

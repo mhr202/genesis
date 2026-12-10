@@ -464,7 +464,7 @@ describe("2. adversarial [fixture]", () => {
     // and the refusal names the one authorised route.
     g = F.hook("guard.js", { hook_event_name: "PreToolUse", session_id: "S1", tool_name: "Write", tool_input: { file_path: "company/site/index.html", content: "x" }, agent_type: "product", agent_id: "p1" }, { GENESIS_COMPANY_DIR: company });
     assert.equal(g.decision, "deny", "the served directory is founder-gated");
-    assert.match(g.reason, /serves publicly, and publishing to it is founder-gated/); assert.match(g.reason, /pass its HTML to deploy_site/);
+    assert.match(g.reason, /holds the published page \(as does every venture.s site\/ folder\), and publishing is founder-gated/); assert.match(g.reason, /pass its HTML to deploy_site/);
     // and the same denial under a configured root that is not named "company" at all (S-GUARD-1's own case)
     const elsewhere = path.join(F.root, "holdings"); fs.mkdirSync(path.join(elsewhere, "site"), { recursive: true });
     g = F.hook("guard.js", { hook_event_name: "PreToolUse", session_id: "S1", tool_name: "Write", tool_input: { file_path: path.join(elsewhere, "site", "index.html"), content: "x" }, agent_type: "product", agent_id: "p1" }, { GENESIS_COMPANY_DIR: elsewhere });

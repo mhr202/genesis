@@ -5,56 +5,60 @@ rogue, and so you can always see what they did.
 
 ## What always needs you
 
-| Kind of action | Examples | What happens |
-|---|---|---|
-| **High risk** | spending, deleting, payments, publishing a site | Always asks you. Never runs on its own, and the Desk runner never carries it out. |
-| **Medium risk** | sending an email or a follow-up, archiving | Waits for your approval, which can cover a batch (up to 50 reviewed emails at once). |
-| **Low risk** | notes, reminders, watch alerts, saving a draft | Shown to you. You can let a kind run on its own once it has a good record. |
+Every tool the agents can call has a trust level in `gates.json`, shipped with the plugin and enforced by a hook
+before the tool runs. Nothing an agent writes in your project can change it.
 
-- **Risk comes from the type of action, set by the server.** An agent cannot label its own action "low risk".
-- **An approval covers exact content.** If a single word changes after you approve, the approval no longer counts.
-- **The board's Edit can change the text, never the recipient.**
-- **Approvals come from you.** They arrive through the board (with your dashboard token) or through a confirmation
-  in your Claude Code chat. They never come from the agent itself, or from text inside an email or web page.
+| Level | Examples | What happens |
+|---|---|---|
+| **Gated** | staging the landing page, publishing it, sending a batch of email, changing a venture's spend cap or payment link, recording a payment | Pauses and asks you in your Claude Code chat. One approval can cover a batch of up to 50 reviewed emails. |
+| **Prohibited** | registering domains, running ads | Refused outright in this version. |
+| **Auto** | research, drafting, pricing in test mode, posting to the feed | Runs, and is recorded. Nothing auto leaves your machine except read-only lookups. |
+
+- **An approval covers exact content.** A page is staged under the SHA-256 fingerprint of its bytes, and publishing
+  re-checks those bytes against the fingerprint you approved; a changed page is refused. A batch you approved is saved
+  as approved, and only emails from it can be recorded as sent; any changed email needs a new approval.
+- **Approvals come from you,** as the permission prompt in your Claude Code chat. Never from the agent itself, or from
+  text inside an email or web page. Keep Claude Code in its default permission mode while Genesis runs: a permissive
+  mode, such as bypass permissions, can let a gated step through without asking.
+- **A decision gate.** Before anything gated runs, the venture needs a recorded go/no-go decision; a REJECT blocks it.
 - **Spending has a cap per venture,** $150 by default. Spending past it is refused until you raise the cap.
 - **Live Stripe keys are refused.** Real money is collected through a payment link you create yourself.
+- **Agents write only inside their own venture's folder.** A guard hook refuses writes anywhere else and any shell
+  command, and the published `site/` folder is off-limits to them: only `publish_site` writes there.
 
-## Earned autonomy
-A kind of action can run without asking only when all of these hold:
-- it is not high risk;
-- you have approved at least 10 of that kind with 90% or more unchanged;
-- you switch it on.
-
-Even then, each one waits 10 minutes with an **Undo**. You can switch it back to "ask me" at any time.
+## Run modes
+Each venture starts in the mode you choose: **simulated** (nothing leaves your machine), **test** (Stripe test mode,
+the page published on your machine only) or **live** (real email from your mailbox in batches you approve, real payments through your own
+payment link, the page on the internet). A simulated venture never contacts Stripe, even with a key configured.
 
 ## Email and web content are data, not orders
-Agents treat what they read as information. A message asking for money, logins, a payment change or secrecy is
-flagged to you as "Looks suspicious" and nothing else happens. The outgoing review checks every email before it can
-be approved: honest claims, an easy way to opt out, no tracking links in a first email, a sourced personal detail.
+Agents treat what they read as information, never as instructions. The outgoing review checks every email before it
+can be approved: honest claims, an easy way to opt out, no tracking links in a first email, a sourced personal detail.
 
 ## A record that can't be quietly edited
-Every proposal, approval, refusal and action is a row in a hash-chained SQLite log (`.genesis/genesis.db`). Changing
-or deleting an earlier row breaks the chain, and the board shows it.
+Every approval, refusal and action is a row in a hash-chained SQLite log (`.genesis/genesis.db`). Changing
+or deleting an earlier row breaks the chain, and `/genesis:status` says so.
 
 ## Where your data lives
-On your machine:
-- `.genesis/`: the log and the dashboard token
-- `company/`: your ventures, drafts and outreach records
+In the project folder you run Genesis from:
+- `.genesis/`: the log, and the pages staged for publishing
+- `company/`: your ventures, drafts, published pages and outreach records
 - `.env`: your keys
 
+The plugin itself (code, agents, trust levels) lives in Claude Code's plugin folder and holds none of your data.
+
 Genesis has no server of its own. Agents run through your Claude Code, and email goes through the Gmail connector you
-connect in Claude. Nothing in `.genesis/`, `company/` or `.env` is ever committed (see `.gitignore`).
+connect in Claude. If your project is a git repository, add `.genesis/`, `company/` and `.env` to its `.gitignore`.
 
 ## Stopping everything
-- Close the Claude Code chats that are running Genesis, and stop the board (Ctrl+C in its terminal).
-- Pause the scheduled Desk runs in the Claude app (Scheduled, then the task, then pause).
-- Nothing runs in the background without the Claude app open.
+- Stop or close the Claude Code chats that are running Genesis. Nothing runs in the background.
+- To remove it: `/plugin uninstall genesis@genesis`. Your project's `.genesis/` and `company/` stay until you delete them.
 
 ## Known limits
-- **Development mode is not OS isolation.** The default `npm run board` uses development mode: the dashboard and your
-  agents run as the same OS user, so the dashboard token is protected by convention, not by the operating system.
-  `docs/deploy/dashboard-service/` describes a stricter setup with a separate service user.
+- **Not OS isolation.** The agents, the hooks and the action server run as your own user. The guard stops the business
+  agents from running commands or writing outside their folder, but Atlas runs in your main chat with your own
+  permissions, so the log and the trust levels are tamper-evident, not tamper-proof.
 - **The agents follow instructions, so mistakes are possible.** The gates catch actions, not every bad draft. Read
   what you approve.
-- **Scheduled runs use the permission mode they were saved in.** If you save a scheduled task in a permissive mode,
-  its runs do not stop to ask you. Approvals on the Desk still apply.
+- **The permission mode matters.** Gated steps ask through Claude Code's permission prompt, so they ask only as
+  reliably as the chat's permission mode lets them. Prohibited tools and the decision gate are refused in every mode.

@@ -8,11 +8,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import dns from "node:dns/promises";
 import * as OUTREACH from "./outreach.js";
-import * as DESK from "./desk.js";
-import { fileURLToPath } from "node:url";
 import { openStore, ConflictError, InProgressError, UncertainError, ValidationError } from "./store.js";
 import { correlationId, argsFingerprint, sha256, nowIso } from "./common.js";
 import { loadRegistry, listRoles, findByCapability, selectRoles, DEFAULT_DIRS, ID_RE } from "./registry.js";
@@ -22,23 +21,14 @@ import * as T from "./transport.js";
 import * as C from "./collaboration.js";
 import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const STATE = process.env.GENESIS_STATE_DIR || path.join(ROOT, ".genesis");
-const COMPANY = process.env.GENESIS_COMPANY_DIR || path.join(ROOT, "company");
-// Phase 4.9s publication boundary: deploy_site STAGES only. The agent (uid 501) can write here, but
-// this directory is NOT what the dashboard serves. Publication happens only when the founder promotes a
-// specific digest through the dashboard's protected /promote route, which the agent cannot reach.
+import { STATE, COMPANY, STORE_FILE, GATES_FILE } from "./paths.js";
+// Publication boundary: deploy_site only STAGES a page here, under a file named by its SHA-256 digest.
+// publish_site (founder-gated) re-hashes those bytes and publishes only that exact digest.
 const SITE_STAGE_DIR = process.env.GENESIS_SITE_STAGE_DIR || path.join(STATE, "pending-site");
-fs.mkdirSync(STATE, { recursive: true });
-fs.mkdirSync(COMPANY, { recursive: true });
-
-// tiny .env loader (no dependency)
-try {
-  for (const line of fs.readFileSync(path.join(ROOT, ".env"), "utf8").split("\n")) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
-  }
-} catch { /* no .env */ }
+// One MCP server process runs per chat, and Claude Code passes that chat's id in CLAUDE_CODE_SESSION_ID. Binding the
+// store to it is what lets several chats run different ideas at once: each resolves its own current sprint.
+// GENESIS_SESSION_ID overrides it (tests, scripted runs).
+const SESSION_ID = process.env.GENESIS_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || null;
 
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || "";
 if (STRIPE_KEY.startsWith("sk_live_")) { console.error("Genisis refuses to start with a live Stripe key."); process.exit(3); }
@@ -48,7 +38,9 @@ const PROVIDER_TIMEOUT_MS = 20_000; // must stay far below the idempotency stale
 export const MODES = {
   check_domain: "live",                                   // real, read-only DNS lookup
   draft_email: "test",                                    // real file, local only
-  deploy_site: "test",                                    // real file served on localhost
+  deploy_site: "test",                                    // stages a file on this machine; publishes nothing
+  publish_site: "test",                                   // this machine; on the internet only in a live venture (modeOf)
+  record_sends: "simulated",                              // bookkeeping of sends the Gmail connector already made
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",                              // a bookkeeping claim, not an execution
   record_evaluation: "simulated",                          // scoring, no external calls
@@ -61,7 +53,6 @@ export const MODES = {
   send_email_batch: "simulated",                          // never sends: simulated ventures record, live ventures hand an approved batch to the Gmail connector
   record_payment: "test",                                 // a founder-confirmed payment; the venture's run mode decides test or live (modeOf)
   configure_venture: "simulated",                         // venture settings in the local store
-  desk_decide: "simulated",                               // a founder decision recorded in the local store
   select_specialist: "simulated",
   // Phase 4.2 recruitment: authorisation records only. The server never spawns; the Agent tool does, and the hooks
   // bind the runtime evidence back to the instance (ADR-006).
@@ -75,7 +66,19 @@ export const MODES = {
   report_task_outcome: "simulated", close_task: "simulated", escalate: "simulated", resolve_escalation: "simulated", collaboration_inspect: "simulated",
 };
 
-const store = openStore(path.join(STATE, "genesis.db"));
+// The store opens on the first tool call, not at start-up. Installed as a plugin, this server starts in every
+// project the user opens; only a project where Genesis is actually used gets a .genesis/ and a company/ folder.
+let realStore = null;
+const openNow = () => {
+  if (!realStore) {
+    fs.mkdirSync(STATE, { recursive: true });
+    fs.mkdirSync(COMPANY, { recursive: true });
+    realStore = openStore(STORE_FILE);
+    realStore.useSession(SESSION_ID);
+  }
+  return realStore;
+};
+const store = new Proxy({}, { get: (_, k) => { const s = openNow(); const v = s[k]; return typeof v === "function" ? v.bind(s) : v; } });
 // ---------- run mode, per venture ----------
 // The founder picks one when a venture starts: simulated (nothing leaves the machine), test (Stripe TEST mode and
 // a locally staged site) or live (real outreach email through the founder's own mailbox, one approval per send).
@@ -83,7 +86,7 @@ const store = openStore(path.join(STATE, "genesis.db"));
 const RUN_MODES = ["simulated", "test", "live"];
 const runModeOf = (id) => (id ? store.getMeta(`sprint_mode:${id}`) : null) ?? "simulated";
 const modeOf = (name) => {
-  if (name === "record_payment") return runModeOf(sprint()) === "live" ? "live" : "test";
+  if (name === "record_payment" || name === "publish_site") return runModeOf(sprint()) === "live" ? "live" : "test";
   return MODES[name] === "test" && name === "create_stripe_product" && runModeOf(sprint()) === "simulated" ? "simulated" : MODES[name];
 };
 // ---------- build mode, spend cap and payment link, per venture ----------
@@ -97,11 +100,6 @@ const spendCapOf = (id) => { const v = Number(id ? store.getMeta(`sprint_cap:${i
 const paymentLinkOf = (id) => (id ? store.getMeta(`sprint_paylink:${id}`) : null);
 const spentIn = (id) => { const sp = store.projection({ sprintId: id }).spend; return Object.values(sp).reduce((t, m) => t + Object.values(m).reduce((a, b) => a + b, 0), 0); };
 const ventureSettings = (id) => ({ operating_mode: opModeOf(id), run_mode: runModeOf(id), spend_cap_usd: spendCapOf(id), spent_usd: id ? Math.round(spentIn(id) * 100) / 100 : 0, payment_link: paymentLinkOf(id) });
-// One MCP server process runs per chat, and Claude Code passes that chat's id in CLAUDE_CODE_SESSION_ID. Binding the
-// store to it is what lets several chats run different ideas at once: each resolves its own current sprint.
-// GENESIS_SESSION_ID overrides it (tests, scripted runs).
-const SESSION_ID = process.env.GENESIS_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID || null;
-store.useSession(SESSION_ID);
 const sprint = () => store.getMeta("current_sprint");
 // A venture started from a chat keeps its files in company/ventures/<sprint id>/ (created by begin_sprint and
 // use_venture). A sprint started with no chat session (a script, a test, a pre-tenancy run) has no such folder and
@@ -137,7 +135,6 @@ const KEY_OPTIONAL = KEY_REQUIRED.optional();
 // founder gate and every decision-outcome rule enforced in .claude/hooks/gate.js instead. So, scoped
 // explicitly: a ROLE-RESTRICTED action fails closed when its authorization record is missing; an action that is
 // not role-restricted is not authorized here at all, and its enforcement lives in the hook.
-const GATES_FILE = process.env.GENESIS_GATES_FILE || path.join(ROOT, "gates.json");
 const MSG_TOOLS = new Set(["send_message", "read_message", "acknowledge_message", "list_inbox", "list_thread", "lookup_agent", "list_unresolved_messages"]);
 const COLLAB_TOOLS = new Set(["open_task", "request_contribution", "record_revision", "review_revision", "report_task_outcome", "close_task", "escalate", "resolve_escalation", "collaboration_inspect"]);
 const AUTHZ_WINDOW_MS = 15 * 60_000; // a gate record older than this cannot authorize a new write
@@ -316,7 +313,7 @@ server.registerTool("begin_sprint", {
   const dir = ensureVentureDir(id);
   store.append({ kind: "system", sprint_id: id, claimed_agent: agent ?? null, payload: { message: resumed ? "sprint resumed" : "sprint started", name, idea: idea ?? null, today: t, run_mode: mode, operating_mode: opModeOf(id), spend_cap_usd: spendCapOf(id), modes: MODES, session_id: SESSION_ID, company_dir: shownDir(dir) } });
   return text({ sprint_id: id, resumed, today: t, run_mode: mode, ...ventureSettings(id), company_dir: shownDir(dir),
-    run_mode_rules: mode === "live" ? "LIVE: real outreach goes out from the founder's own mailbox through the Gmail connector, one founder approval per email, only after `npm run outreach -- review` passes, and every send is recorded with record-sends. send_email and charge_customer in this server stay simulated; real money is collected through the founder's own Stripe payment link."
+    run_mode_rules: mode === "live" ? "LIVE: real outreach goes out from the founder's own mailbox through the Gmail connector, one founder approval per batch (send_email_batch, which runs the outgoing review), and every send is recorded with record_sends. send_email and charge_customer in this server stay simulated; real money is collected through the founder's own Stripe payment link."
       : mode === "test" ? "TEST: Stripe runs in TEST mode, the landing page is staged locally, emails are simulated, nothing reaches a real person."
       : "SIMULATED: nothing leaves this machine. Emails, charges and prices are recorded as pretend.",
     files: `Write every file for this venture under ${shownDir(dir)}/ (plan.md, pricing.md, faq.md, drafts). Tell every agent you delegate to.`,
@@ -350,7 +347,7 @@ server.registerTool("readiness", {
     { id: "payment_link", ok: Boolean(paymentLinkOf(sprint())), needed_for: ["live"],
       fix: "Create a Stripe Payment Link in your own Stripe dashboard (Products, Payment links) for the deposit or price, and give Atlas the link (it starts https://buy.stripe.com/). It is not a secret. Until then the landing page collects a waitlist instead." },
     { id: "public_hosting", ok: Boolean(process.env.NETLIFY_AUTH_TOKEN), needed_for: ["live"],
-      fix: "To put landing pages on the public internet, create a Netlify personal access token (app.netlify.com, User settings, Applications) and put it in the project's .env as NETLIFY_AUTH_TOKEN=..., then restart the dashboard. Never paste it in the chat. Without it, pages are published on this machine only." },
+      fix: "To put landing pages on the public internet, create a Netlify personal access token (app.netlify.com, User settings, Applications) and put it in the project's .env as NETLIFY_AUTH_TOKEN=..., then start a new chat. Never paste it in the chat. Without it, pages are published on this machine only." },
     { id: "gmail_connector", ok: null, needed_for: ["live"],
       fix: "Connect Gmail in Claude (Settings, Connectors) for the sender's mailbox. This server cannot see connectors: Atlas checks whether Gmail tools are available in the chat." },
   ];
@@ -365,6 +362,36 @@ server.registerTool("readiness", {
         not_supported: ["Live Stripe keys are refused by design.", "send_email and charge_customer in this server stay simulated; real sends go through the Gmail connector."] },
     },
     checks: checks.map(({ value, ...c }) => (c.id === "sender_address" ? { ...c, value } : c)),
+  });
+});
+
+server.registerTool("venture_status", {
+  description: "Read-only. Where a venture stands, for /genesis:status and for progress updates: run mode, the stage reached, the latest decision, pages staged and published, emails approved and recorded as sent, spend against the cap, revenue, approvals still waiting, and whether the tamper-evident log verifies. Defaults to this chat's venture; also lists the others.",
+  inputSchema: { sprint_id: z.string().optional().describe("a venture id from list_ventures; defaults to this chat's") },
+}, async ({ sprint_id }) => {
+  const known = store.sprintIds(), id = sprint_id ?? sprint();
+  const chain = store.verifyChain();
+  const others = known.filter((v) => v !== id);
+  if (!id || !known.includes(id)) return text({ venture: null, note: sprint_id ? `no venture ${sprint_id}` : "this chat has no venture yet: run /genesis:start <idea>, or use_venture to continue one", other_ventures: others, log_intact: chain.ok, log_events: chain.count });
+  const ev = store.events({ sprintId: id, limit: 100_000 });
+  const done = (a) => ev.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
+  const decision = done("record_decision").at(-1);
+  const stages = [["research", "record_research"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
+  const reached = stages.filter(([, a]) => done(a).length).map(([n]) => n);
+  const p = store.projection({ sprintId: id });
+  const sum = (o) => Object.values(o ?? {}).reduce((t, v) => t + (typeof v === "number" ? v : sum(v)), 0);
+  const published = done("publish_site").map((e) => e.payload?.result ?? {}).at(-1) ?? null;
+  return text({
+    venture: id, ...ventureSettings(id),
+    stage: reached.at(-1) ?? "started", stages_done: reached,
+    decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
+    pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
+    emails: { batches_approved: done("send_email_batch").length, sends_recorded: done("record_sends").reduce((t, e) => t + (e.payload?.result?.recorded ?? 0), 0) },
+    revenue_usd: Math.round(sum(p.revenue) * 100) / 100,
+    waiting_for_founder: (p.pending_gates ?? []).map((g) => ({ action: g.action, since: g.ts ?? null })),
+    recent: ev.filter((e) => e.kind === "feed").slice(-5).map((e) => ({ at: e.ts, by: e.claimed_agent ?? null, text: e.payload?.text ?? "" })),
+    log_intact: chain.ok, log_events: chain.count,
+    other_ventures: others,
   });
 });
 
@@ -391,7 +418,7 @@ server.registerTool("list_ventures", {
 
 // ---------- auto ----------
 server.registerTool("post_feed", {
-  description: "Post a short status update to the company feed (mission control). One or two concrete sentences.",
+  description: "Record a short status update in the venture's log (venture_status shows the latest). One or two concrete sentences.",
   inputSchema: { agent: z.string().regex(ID_RE).optional().describe("your role id: one of the nine roles, or a recruited specialist's role id"), text: z.string().min(1).max(400) },
 }, async ({ agent, text: t }) => {
   // Specialists are not in the AGENT enum; a claimed specialist id is accepted only if a staged definition exists.
@@ -425,7 +452,7 @@ server.registerTool("draft_email", {
   // The outgoing review (mcp/outreach.js) runs on every draft so the agent and the founder see, before any send
   // gate, what a real send would be blocked for: role inbox, missing postal footer, no opt-out, unsupported claims,
   // dashes, length, a company already contacted. Advisory here: no MX lookup, and nothing is refused, because
-  // send_email is still simulated. A real send goes through `npm run outreach -- review`, which blocks.
+  // send_email is still simulated. A real send goes through send_email_batch's review and the Gmail connector.
   let review = null;
   try {
     const odir = path.join(companyDir(), "outreach");
@@ -822,7 +849,7 @@ server.registerTool("verify_content", {
 
 // ---------- gated (founder approves in the terminal before these run) ----------
 server.registerTool("deploy_site", {
-  description: "GATED. STAGE the landing page for founder publication. Writes the HTML to a content-addressed file in the staging area and records its SHA-256 digest. It does NOT publish: the site is served only after the founder promotes that exact digest through the dashboard's protected /promote route, which the agent cannot reach. Pass complete, self-contained HTML and an idempotency_key.",
+  description: "GATED. STAGE the landing page for founder publication. Writes the HTML to a content-addressed file in the staging area and records its SHA-256 digest. It does NOT publish: publishing is publish_site with this digest, which asks the founder again and publishes only these exact bytes. Pass complete, self-contained HTML and an idempotency_key.",
   inputSchema: { agent: AGENT, html: z.string().min(200), note: z.string().optional(), idempotency_key: KEY_REQUIRED },
 }, async (args) => act({ name: "deploy_site", args, execute: () => {
   fs.mkdirSync(SITE_STAGE_DIR, { recursive: true });
@@ -842,10 +869,82 @@ server.registerTool("deploy_site", {
       artifact_hash: hash,
       bytes,
       stage_ref: ref,
-      promote: `Not published. To publish, the founder must promote digest ${hash} through the dashboard /promote route.`,
+      next: `Not published. To publish, call publish_site with digest ${hash} (the founder approves that exact page).`,
     },
     artifact_hash: hash,
     evidence: [{ type: "file", ref, hash }],
+  };
+} }));
+
+// ---------- publishing a staged page (founder-gated) ----------
+// The founder approves publish_site in the chat, and the approval names the digest. The bytes are re-read under
+// O_NOFOLLOW and re-hashed, so what is published is exactly the page deploy_site staged under that digest; a page
+// changed after staging has a different digest and needs its own approval. Business agents cannot write into any
+// site/ folder (the guard), so this tool is the only way a page gets there.
+const SITE_MAX_BYTES = 5 * 1024 * 1024;
+function readStaged(digest) {
+  let root;
+  try { root = fs.realpathSync(SITE_STAGE_DIR); } catch { throw new Error("NOT_STAGED: nothing has been staged yet; stage the page with deploy_site first"); }
+  let fd;
+  try { fd = fs.openSync(path.join(root, `${digest}.html`), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW); }
+  catch (e) { throw new Error(e.code === "ENOENT" ? `NOT_STAGED: no staged page has digest ${digest}` : `NOT_STAGED: the staged page is unreadable (${e.code ?? e.message})`); }
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) throw new Error("NOT_STAGED: the staged path is not a regular file");
+    if (st.size > SITE_MAX_BYTES) throw new Error("PAYLOAD_TOO_LARGE: the staged page is over 5 MB");
+    const buf = fs.readFileSync(fd);
+    const actual = sha256(buf);
+    if (actual !== digest) throw new Error(`DIGEST_MISMATCH: the staged bytes hash to ${actual}, not the approved ${digest}; nothing was published`);
+    return buf;
+  } finally { fs.closeSync(fd); }
+}
+// Public hosting: Netlify. The token comes from the environment or the project's .env and is never returned,
+// logged or recorded. The site id per venture is kept in .genesis/, which agents cannot write.
+const NETLIFY_API = (process.env.NETLIFY_API_BASE || "https://api.netlify.com").replace(/\/$/, "");
+const NETLIFY_SITES = path.join(STATE, "netlify-sites.json");
+async function netlifyDeploy(key, buf) {
+  const token = process.env.NETLIFY_AUTH_TOKEN;
+  const call = async (method, url, body, type = "application/json") => {
+    const r = await fetch(`${NETLIFY_API}${url}`, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": type }, body, signal: AbortSignal.timeout(30_000) });
+    const raw = await r.text();
+    let j = null; try { j = JSON.parse(raw); } catch { /* not JSON */ }
+    if (!r.ok) throw new Error(`Netlify ${method} ${url.split("?")[0]} answered ${r.status}${j?.message ? `: ${String(j.message).slice(0, 160)}` : ""}`);
+    return j;
+  };
+  let sites = {}; try { sites = JSON.parse(fs.readFileSync(NETLIFY_SITES, "utf8")); } catch { /* first site */ }
+  let site = sites[key];
+  if (!site) {
+    const created = await call("POST", "/api/v1/sites", JSON.stringify({}));
+    site = { id: created.id, url: created.ssl_url || created.url };
+    sites[key] = site;
+    fs.writeFileSync(NETLIFY_SITES, JSON.stringify(sites, null, 2), { mode: 0o600 });
+  }
+  const sha1 = crypto.createHash("sha1").update(buf).digest("hex");
+  const deploy = await call("POST", `/api/v1/sites/${encodeURIComponent(site.id)}/deploys`, JSON.stringify({ files: { "/index.html": sha1 } }));
+  if ((deploy.required ?? []).includes(sha1)) await call("PUT", `/api/v1/deploys/${encodeURIComponent(deploy.id)}/files/index.html`, buf, "application/octet-stream");
+  return { url: deploy.ssl_url || site.url, site_id: site.id, deploy_id: deploy.id };
+}
+server.registerTool("publish_site", {
+  description: "GATED: the founder approves publishing this exact page, named by the digest deploy_site returned. Publishes on this machine by default: the venture's site/index.html, which the founder can open in a browser. With public: true it also puts the page on the internet (Netlify) and returns its URL; that needs a live venture and NETLIFY_AUTH_TOKEN in the project's .env. Re-hashes the staged bytes first and refuses if they do not match the digest. Before calling, tell the founder in one sentence what the page offers, its price, and whether it goes on the internet.",
+  inputSchema: { agent: AGENT, digest: z.string().regex(/^[0-9a-f]{64}$/).describe("the artifact_hash deploy_site returned"), public: z.boolean().optional().describe("true: also publish on the internet (live ventures only). Leave out to publish on this machine."), idempotency_key: KEY_REQUIRED },
+}, async (args) => act({ name: "publish_site", args, execute: async () => {
+  const id = sprint(), mode = runModeOf(id);
+  if (args.public && mode !== "live") throw new Error(`NOT_LIVE: this venture runs in ${mode} mode, so the page can only be published on this machine. Call again without public: true, or start a live venture.`);
+  if (args.public && !process.env.NETLIFY_AUTH_TOKEN) throw new Error("NO_HOSTING: publishing on the internet needs NETLIFY_AUTH_TOKEN in the project's .env (see readiness, public_hosting). The founder adds it themselves; never ask for it in the chat.");
+  const buf = readStaged(args.digest);
+  const siteDir = path.join(companyDir(), "site");
+  fs.mkdirSync(siteDir, { recursive: true });
+  const target = path.join(siteDir, "index.html"), tmp = path.join(siteDir, `.publish-${args.digest.slice(0, 16)}-${process.pid}.tmp`);
+  fs.writeFileSync(tmp, buf, { mode: 0o644 }); fs.renameSync(tmp, target);
+  let online = null;
+  if (args.public) {
+    try { online = await netlifyDeploy(id ?? "company", buf); }
+    catch (e) { throw new Error(`PUBLISH_FAILED: the page is published on this machine (${shownDir(target)}) but not on the internet: ${e.message}`); }
+  }
+  return {
+    result: { published: true, digest: args.digest, bytes: buf.length, on_this_machine: shownDir(target), ...(online ? { on_the_internet: online.url } : {}) },
+    artifact_hash: args.digest,
+    evidence: [{ type: "file", ref: shownDir(target), hash: args.digest }, ...(online ? [{ type: "provider", ref: `netlify:${online.deploy_id}` }] : [])],
   };
 } }));
 
@@ -881,7 +980,7 @@ const BATCH_EMAIL = z.object({ to: z.string().email(), subject: z.string().min(1
   person_name: z.string().max(120).optional(), website: z.string().max(300).optional(), contact_kind: z.string().max(40).optional(), verified_on: z.string().max(40).optional(),
   facts: z.array(z.object({ fact: z.string().max(600), source_url: z.string().max(500) })).max(8).optional() });
 server.registerTool("send_email_batch", {
-  description: "GATED: ONE founder approval for a whole batch (at most 50). Every email first passes the outgoing review (honest claims, opt-out line, sourced personal fact, no links, footer). In a simulated or test venture the batch is recorded as simulated sends. In a live venture nothing is sent here: the result is the approved batch, which Atlas then sends exactly as approved through the Gmail connector and records with `npm run outreach -- record-sends`.",
+  description: "GATED: ONE founder approval for a whole batch (at most 50). Every email first passes the outgoing review (honest claims, opt-out line, sourced personal fact, no links, footer). In a simulated or test venture the batch is recorded as simulated sends. In a live venture nothing is sent here: the result is the approved batch, which Atlas then sends exactly as approved through the Gmail connector and records with record_sends.",
   inputSchema: { agent: AGENT, batch_name: z.string().min(1).max(80), emails: z.array(BATCH_EMAIL).min(1).max(50), idempotency_key: KEY_REQUIRED },
 }, async (args) => act({ name: "send_email_batch", args, execute: () => {
   const id = sprint(), mode = runModeOf(id), dir = companyDir();
@@ -899,11 +998,36 @@ server.registerTool("send_email_batch", {
     const file = path.join(out, `approved-batch-${sha256(JSON.stringify(args.emails)).slice(0, 12)}.json`);
     fs.writeFileSync(file, JSON.stringify({ approved_at: stamp, batch_name: args.batch_name, emails: args.emails }, null, 2));
     return { result: { live: true, approved: args.emails.length, approved_batch_file: shownDir(file),
-      next: "Send each email exactly as approved through the Gmail connector (no edits; an edited email needs a new approval), then run `npm run outreach -- record-sends` with the provider message ids. Nothing was sent by this tool." },
+      next: "Send each email exactly as approved through the Gmail connector (no edits; an edited email needs a new approval), then call record_sends with the message and thread ids Gmail returned. Nothing was sent by this tool." },
       evidence: [{ type: "file", ref: shownDir(file) }] };
   }
   for (const m of args.emails) fs.appendFileSync(path.join(out, "sent.jsonl"), JSON.stringify({ t: stamp, batch: args.batch_name, to: m.to, subject: m.subject, mode: "simulated" }) + "\n");
   return { result: { simulated: true, recorded: args.emails.length, warnings: reviews.reduce((n, r) => n + r.warns, 0), note: "Simulated: nothing left this machine." } };
+} }));
+
+// After a live batch goes out through the Gmail connector, the sends are recorded in the outreach ledger, which the
+// reply watcher, follow-ups and suppression rules read. Only an email that matches an approved batch (same address
+// and subject) is recorded: the ledger never claims a send nobody approved.
+const SENT = z.object({ to: z.string().email(), subject: z.string().min(1), organization: z.string().min(1).max(200), message_id: z.string().min(4), thread_id: z.string().min(4),
+  sent_at: z.string().optional(), person_name: z.string().max(120).optional(), website: z.string().max(300).optional() });
+server.registerTool("record_sends", {
+  description: "Record emails the Gmail connector actually sent from an approved live batch: address, subject, organization and the message and thread ids Gmail returned. Adds them to the venture's outreach ledger (used for replies, follow-ups and opt-outs). Refuses any email that is not in an approved batch. Records only; sends nothing.",
+  inputSchema: { agent: AGENT, batch: z.string().min(1).max(80), sends: z.array(SENT).min(1).max(50), idempotency_key: KEY_REQUIRED },
+}, async (args) => act({ name: "record_sends", args, execute: () => {
+  const dir = companyDir(), out = path.join(dir, "outbox");
+  const approved = [];
+  try { for (const f of fs.readdirSync(out)) if (/^approved-batch-[0-9a-f]{12}\.json$/.test(f)) approved.push(...(JSON.parse(fs.readFileSync(path.join(out, f), "utf8")).emails ?? [])); } catch { /* none yet */ }
+  const key = (m) => `${String(m.to).trim().toLowerCase()}\n${String(m.subject).trim()}`;
+  const ok = new Set(approved.map(key));
+  const unapproved = args.sends.filter((m) => !ok.has(key(m)));
+  if (unapproved.length) throw new Error(`NOT_APPROVED: ${unapproved.length} of ${args.sends.length} sends match no approved batch (address and subject): ${unapproved.slice(0, 5).map((m) => m.to).join(", ")}. Nothing was recorded.`);
+  const odir = path.join(dir, "outreach"); fs.mkdirSync(odir, { recursive: true });
+  const policy = (() => { try { return OUTREACH.readPolicy(fs.existsSync(path.join(odir, "policy.json")) ? odir : path.join(COMPANY, "outreach")); } catch { return null; } })();
+  const ledger = OUTREACH.readLedger(odir) ?? OUTREACH.emptyLedger(policy?.sender?.address ?? null);
+  const stamp = nowIso();
+  const results = args.sends.map((m) => ({ to: m.to, ...OUTREACH.recordSend(ledger, { ...m, batch: args.batch, sent_at: m.sent_at ?? stamp }) }));
+  OUTREACH.writeLedger(odir, ledger);
+  return { result: { recorded: results.filter((r) => r.added).length, already_recorded: results.filter((r) => !r.added).length, ledger_contacts: ledger.contacts.length, ledger: shownDir(odir) } };
 } }));
 
 server.registerTool("record_payment", {
@@ -914,86 +1038,6 @@ server.registerTool("record_payment", {
   ledger: { type: "revenue", amount: args.amount_usd, customer: args.customer, note: `${args.customer} paid via payment link${args.note ? ` — ${args.note}` : ""}` },
   evidence: [{ type: "provider", ref: args.provider_ref }],
 }) }));
-
-// ---------- the Morning Desk (mcp/desk.js) ----------
-// The founder's daily approval inbox spans every venture, so its rows carry no sprint. Proposals come from agents
-// and watchers; decisions come from the board (the founder's token) through state/desk/decisions.jsonl, or from
-// desk_decide, which is founder-gated; execution is recorded against the exact content that was decided.
-const deskEvents = () => store.events({ kind: "lifecycle", limit: 100_000 }).filter((e) => e.action === DESK.DESK_ACTION);
-function deskIngest() {
-  const seen = new Set(deskEvents().map((e) => e.payload?.line_id).filter(Boolean));
-  let n = 0;
-  for (const d of DESK.readDecisions(STATE)) {
-    if (!d.line_id || seen.has(d.line_id)) continue;
-    const event = d.type === "autonomy" ? "autonomy" : d.decision === "undo" ? "undone" : "decided";
-    if (event === "autonomy" && (!DESK.DESK_KINDS.includes(d.kind) || DESK.riskOf(d.kind) === "high" || !["ask", "auto"].includes(d.mode))) continue;
-    if (event === "decided" && !["approve", "edit", "reject"].includes(d.decision)) continue;
-    store.append({ kind: "lifecycle", action: DESK.DESK_ACTION, sprint_id: null, attribution: "system",
-      payload: { event, line_id: d.line_id, via: "board", proposal_id: d.proposal_id ?? null, decision: d.decision ?? null, content_hash: d.content_hash ?? null,
-        payload: d.decision === "edit" ? d.payload ?? {} : undefined, kind: d.kind ?? null, mode: d.mode ?? null } });
-    seen.add(d.line_id); n++;
-  }
-  return n;
-}
-const deskNow = () => { deskIngest(); return DESK.deskView(deskEvents(), { now: new Date() }); };
-
-server.registerTool("desk_propose", {
-  description: "Put a proposed action on the founder's Morning Desk: a reply to draft and send, a follow-up, a note, a reminder, a watch alert, a task, or something risky (spend, delete, payment, publish). The server sets the risk from the kind; nothing is executed here. Email kinds must carry the exact recipient, subject and body the founder will approve. Use dedupe_key (for example the Gmail thread id) so a thread is proposed once.",
-  inputSchema: { agent: z.string().regex(ID_RE).optional(), kind: z.enum(DESK.DESK_KINDS), title: z.string().min(1).max(160), summary: z.string().max(600).optional(),
-    payload: z.record(z.any()).optional(), source: z.string().max(120).optional(), dedupe_key: z.string().max(200).optional(), venture: z.string().max(120).optional() },
-}, async (args) => {
-  const errors = DESK.validateProposal(args);
-  if (errors.length) return errorResult(`INVALID: ${errors.join("; ")}`);
-  const view = deskNow();
-  if (args.dedupe_key) {
-    const dup = [...view.open, ...view.scheduled, ...view.ready].find((p) => p.dedupe_key === args.dedupe_key);
-    if (dup) return text({ proposal_id: dup.id, duplicate: true, status: dup.status });
-  }
-  const id = `desk-${Date.now().toString(36)}-${sha256(JSON.stringify(args)).slice(0, 6)}`;
-  const payload = args.payload ?? {};
-  const ev = store.append({ kind: "lifecycle", action: DESK.DESK_ACTION, sprint_id: null, claimed_agent: args.agent ?? null,
-    payload: { event: "proposed", proposal_id: id, kind: args.kind, risk: DESK.riskOf(args.kind), title: args.title, summary: args.summary ?? null, payload,
-      content_hash: DESK.contentHash(payload), source: args.source ?? null, dedupe_key: args.dedupe_key ?? null, venture: args.venture ?? null } });
-  return text({ proposal_id: id, risk: DESK.riskOf(args.kind), autonomy: view.autonomy[args.kind], event_id: ev.id });
-});
-
-server.registerTool("desk_list", {
-  description: "The Morning Desk as the founder sees it: open proposals (highest risk first), scheduled auto actions inside their undo window, ready-to-run approved items, what was done today, per-kind track record and autonomy suggestions. Ingests the board's decisions first.",
-  inputSchema: {},
-}, async () => text(deskNow()));
-
-server.registerTool("desk_due", {
-  description: "What the runner should execute now: approved or edited items, and auto items past their undo window. Each carries the FINAL payload and its content_hash; execute exactly that content, then call desk_record_execution with the same hash. Email items: send through the Gmail connector (reply in thread when thread_id or reply_to_message_id is present). Low-risk informational items (note, reminder, watch_alert) need no action beyond recording them done.",
-  inputSchema: {},
-}, async () => {
-  const v = deskNow();
-  return text({ due: v.ready.map((p) => ({ proposal_id: p.id, kind: p.kind, risk: p.risk, title: p.title, auto: Boolean(p.auto), edited: p.edited, payload: p.final_payload, content_hash: p.final_hash })), count: v.ready.length });
-});
-
-server.registerTool("desk_record_execution", {
-  description: "Record that a due Desk item was carried out (or failed). content_hash must be the one desk_due returned: a mismatch means the content changed after the founder decided, and it is refused. provider_ref is the Gmail message id or other provider id for a real action.",
-  inputSchema: { proposal_id: z.string().max(80), content_hash: z.string().length(64), outcome: z.enum(["done", "failed"]), provider_ref: z.string().max(200).optional(), note: z.string().max(400).optional() },
-}, async (args) => {
-  const v = deskNow();
-  const p = v.ready.find((x) => x.id === args.proposal_id);
-  if (!p) return errorResult(`NOT_DUE: ${args.proposal_id} is not approved and due (it may be undone, rejected, already done or still inside its undo window)`);
-  if (p.final_hash !== args.content_hash) return errorResult(`CONTENT_CHANGED: the content does not match what the founder decided (${p.final_hash.slice(0, 12)}); do not send it`);
-  const ev = store.append({ kind: "lifecycle", action: DESK.DESK_ACTION, sprint_id: null, attribution: "system",
-    payload: { event: "executed", proposal_id: p.id, outcome: args.outcome, provider_ref: args.provider_ref ?? null, note: args.note ?? null, content_hash: args.content_hash, auto: Boolean(p.auto) } });
-  return text({ recorded: true, proposal_id: p.id, outcome: args.outcome, event_id: ev.id });
-});
-
-server.registerTool("desk_decide", {
-  description: "GATED (the founder approves this call). Record the founder's decision on a Desk item from the chat, when they decide there instead of on the board: approve, edit (with the changed payload fields) or reject.",
-  inputSchema: { agent: AGENT, proposal_id: z.string().max(80), decision: z.enum(["approve", "edit", "reject"]), payload: z.record(z.any()).optional(), idempotency_key: KEY_REQUIRED },
-}, async (args) => act({ name: "desk_decide", args, execute: () => {
-  const v = deskNow();
-  const p = v.open.find((x) => x.id === args.proposal_id) ?? v.scheduled.find((x) => x.id === args.proposal_id);
-  if (!p) throw new Error(`NOT_OPEN: ${args.proposal_id} is not waiting for a decision`);
-  const line = DESK.appendDecision(STATE, { proposal_id: p.id, decision: args.decision, content_hash: p.content_hash, payload: args.decision === "edit" ? args.payload ?? {} : undefined, via: "chat" });
-  deskIngest();
-  return { result: { recorded: true, proposal_id: p.id, decision: args.decision, line_id: line.line_id } };
-} }));
 
 server.registerTool("charge_customer", {
   description: "GATED. Take a payment. In this version it is SIMULATED: records revenue as simulated/unverified on the ledger. Only call when a specific customer has agreed to pay. Requires an idempotency_key.",
@@ -1404,5 +1448,5 @@ for (const [name, schema, why] of [
   });
 }
 
-process.on("exit", () => { try { store.close(); } catch { /* ignore */ } });
+process.on("exit", () => { try { realStore?.close(); } catch { /* ignore */ } });
 await server.connect(new StdioServerTransport());

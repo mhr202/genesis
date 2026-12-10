@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { sha256, nowIso } from "./common.js";
 import { loadRegistry, DEFAULT_DIRS, selectRoles, ID_RE, injectMaxTurns } from "./registry.js";
+import { plainAgent } from "./paths.js";
 
 export const ACTION = "specialist_instance";        // lifecycle rows that make up an instance
 export const LAUNCH_ACTION = "specialist_launch";   // hook denials / violations that belong to no valid transition
@@ -507,6 +508,7 @@ export function reconcile(store, { policy, dirs, now = Date.now(), attr = null }
 // What kind of thing is this Agent target? Decided from the filesystem, never from the model's text.
 export function classifyAgentName(name, dirs) {
   const d = dirsOf(dirs);
+  name = plainAgent(name);
   if (!ID_RE.test(String(name ?? ""))) return "other";
   if (fs.existsSync(stagedPath(d, name)) || fs.existsSync(activatedPath(d, name))) return "specialist";
   if (fs.existsSync(path.join(d.active, `${name}.md`))) return "role";

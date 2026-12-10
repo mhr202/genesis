@@ -9,17 +9,18 @@
 // already exist on disk and already passed validation.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { canonical, sha256 } from "./common.js";
+import { CODE_ROOT, AGENTS_DIR, ACTIVATED_DIR, plainTool } from "./paths.js";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// GENESIS_REGISTRY_ROOT lets tests point the loader at a fixture tree with the same layout.
-const REG_ROOT = process.env.GENESIS_REGISTRY_ROOT || ROOT;
+// GENESIS_REGISTRY_ROOT lets tests point the loader at a fixture tree with the repository's layout.
+const FIXTURE = process.env.GENESIS_REGISTRY_ROOT || null;
+const REG_ROOT = FIXTURE || CODE_ROOT;
 export const DEFAULT_DIRS = {
-  active: path.join(REG_ROOT, ".claude", "agents"),          // spawnable by Claude Code
+  active: FIXTURE ? path.join(FIXTURE, ".claude", "agents") : AGENTS_DIR,   // spawnable by Claude Code
   // Server-written activation directory (ADR-006). The runtime loads it like any nested agent dir; the registry
   // accepts a file here only when it is byte-identical to the staged definition plus one injected maxTurns line.
-  activated: path.join(REG_ROOT, ".claude", "agents", "genesis-active"),
+  // It is always in the user's project, so Claude Code can spawn what it holds.
+  activated: FIXTURE ? path.join(FIXTURE, ".claude", "agents", "genesis-active") : ACTIVATED_DIR,
   staged: path.join(REG_ROOT, "registry", "specialists"),    // approved definitions, not spawnable until activated
   skills: path.join(REG_ROOT, "registry", "skills"),
   capabilities: path.join(REG_ROOT, "registry", "capabilities.json"),
@@ -141,7 +142,8 @@ function scalar(s) {
   if (t === "false") return false;
   return t;
 }
-const toolList = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [String(v)]).map((s) => String(s).trim()).filter(Boolean);
+// Plugin agents name Genesis tools with the plugin prefix (mcp__plugin_genesis_genesis-actions__…); the catalog uses the plain form.
+const toolList = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [String(v)]).map((s) => plainTool(String(s).trim())).filter(Boolean);
 
 // ---------- validation ----------
 function walkKeys(obj, visit, trail = []) {

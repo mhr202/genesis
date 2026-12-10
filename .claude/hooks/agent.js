@@ -17,9 +17,12 @@
 // not mistaken for them: with a plain launch outstanding, a SubagentStart of that role stays unattributed.
 // A marker-less SendMessage to a runtime agent that ran a core role or specialist is refused (review M3): resuming a
 // Genisis agent is a wake-up, and wake-ups are admitted only through a transport claim.
-import { GATES_FILE, readInput, fallback, withStore, attribution, decide } from "./_shared.js";
+import { GATES_FILE, readInput, fallback, withStore, attribution, decide, inUse } from "./_shared.js";
 
 const input = readInput();
+// Installed as a plugin, this hook sees every helper launch in every project. Until Genesis has been used here no
+// specialist can be activated (activation needs the store), so there is nothing to admit or record.
+if (!inUse()) process.exit(0);
 const event = input.hook_event_name || "unknown";
 const tool = String(input.tool_name || "");
 const args = input.tool_input ?? {};
@@ -60,7 +63,7 @@ if (event === "PreToolUse" && isLaunch) {
     } else if (targetKind === "other") {
       // Helper launch (general-purpose, Explore, …): never gated, recorded for visibility only. Mission Control's
       // SubagentStart row carries agent_type and agent_id but not what the helper was asked to do; this row keeps the
-      // Agent tool's short `description` (never the prompt) so a dashboard can show background work as it runs.
+      // Agent tool's short `description` (never the prompt) so the log shows background work as it runs.
       const res = await withStore((store) => store.append({ kind: "lifecycle", sprint_id: store.getMeta("current_sprint"), ...attr,
         payload: { event: "helper_launch_requested", session_id: sessionId, tool_use_id: toolUseId, subagent_type: target,
           description: typeof args.description === "string" ? args.description.slice(0, 200) : null, background: args.run_in_background !== false, caller } }));
