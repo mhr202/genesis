@@ -1,0 +1,4 @@
+// UserPromptSubmit: inject the authoritative date into the main session's context on every prompt.
+// Model memory is not a calendar; this line is what agents should anchor to.
+import { today } from "../../mcp/grounding.js";
+process.stdout.write(`[Genisis grounding] Today is ${today()} (local calendar date from the system clock, authoritative). Treat dates, laws, prices and market figures from memory as unverified until checked against a retrieved source; call the genesis-actions ping tool for the server's date.`);

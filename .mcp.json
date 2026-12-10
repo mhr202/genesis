@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "genesis-actions": {
+      "command": "node",
+      "args": ["--no-warnings", "mcp/actions.js"]
+    }
+  }
+}

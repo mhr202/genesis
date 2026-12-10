@@ -1,0 +1,47 @@
+{
+ "sprint": "sprint-2026-11-04-alpha-sprint",
+ "artifacts": [
+  {
+   "artifact_id": "art-1e3d07b50cc56ef1",
+   "path": "company/pricing.md",
+   "task_id": "pricing",
+   "registered_by": "strategy",
+   "revision_count": 2,
+   "current_revision": 1,
+   "acceptance": {
+    "state": "accepted",
+    "label": "ACCEPTED",
+    "reason": null,
+    "accepted_revision": 1,
+    "accepted_by": "finance",
+    "accepted_at": "2026-11-04T23:53:44.986Z",
+    "accepted_event": "fc158c47-bda6-42df-a5d9-df04a0c80457",
+    "accepted_findings": "The arithmetic checks out against the cited comparables; the margin line is reproducible.",
+    "current_revision": 1,
+    "current_author": "strategy",
+    "current_recorded_at": "2026-11-04T23:53:44.968Z",
+    "superseded": false,
+    "drifted": false,
+    "on_disk": {
+     "checked": true,
+     "exists": true,
+     "matches_record": true,
+     "disk_sha256": "e26ed6624ef44940dffb9c06ed7e2019b44ecd078d4398917c9af7b78045bfc6",
+     "disk_bytes": 316,
+     "recorded_revision": 1,
+     "recorded_sha256": "e26ed6624ef44940dffb9c06ed7e2019b44ecd078d4398917c9af7b78045bfc6",
+     "recorded_bytes": 316
+    },
+    "disk_compared_against_revision": 1,
+    "disk_compared_against_accepted": true
+   },
+   "last_seq": 72
+  }
+ ],
+ "total": 1,
+ "returned": 1,
+ "files_read": 1,
+ "cursor": null,
+ "next_cursor": null,
+ "ordered_by": "the sequence number of each artifact's most recent recorded event, newest first; the cursor is that number and never an offset"
+}

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Monday Memo — client-ready tax updates for solo CPAs & EAs</title>
+<style>
+  :root{
+    --ink:#1b2430; --paper:#fdfcf9; --accent:#1d5c4a; --accent-light:#e8f1ec;
+    --muted:#5b6672; --line:#e3e0d8; --warn:#b4591f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink); background:var(--paper); line-height:1.55;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:0 20px;}
+  header.hero{background:var(--accent); color:#fff; padding:56px 0 48px;}
+  header.hero .wrap{display:flex; flex-direction:column; gap:14px;}
+  .kicker{font-size:13px; letter-spacing:.08em; text-transform:uppercase; opacity:.85;}
+  h1{font-size:clamp(28px,5vw,42px); line-height:1.15; margin:0;}
+  .sub{font-size:18px; opacity:.92; max-width:620px;}
+  .cta-row{margin-top:18px; display:flex; gap:12px; flex-wrap:wrap;}
+  .btn{
+    display:inline-block; padding:13px 22px; border-radius:6px; font-weight:600;
+    text-decoration:none; font-size:15px; cursor:pointer; border:2px solid transparent;
+  }
+  .btn-primary{background:#fff; color:var(--accent);}
+  .btn-secondary{background:transparent; color:#fff; border-color:rgba(255,255,255,.6);}
+
+  section{padding:44px 0; border-bottom:1px solid var(--line);}
+  h2{font-size:24px; margin:0 0 6px;}
+  .lede{color:var(--muted); font-size:16px; margin-bottom:22px;}
+
+  .pricing{display:flex; gap:18px; flex-wrap:wrap;}
+  .plan{flex:1; min-width:230px; border:1px solid var(--line); border-radius:10px; padding:24px; background:#fff;}
+  .plan.featured{border-color:var(--accent); background:var(--accent-light); position:relative;}
+  .plan.featured::before{
+    content:"Best value — 2 months free"; position:absolute; top:-12px; left:20px;
+    background:var(--accent); color:#fff; font-size:11px; padding:4px 10px; border-radius:20px;
+    letter-spacing:.03em; text-transform:uppercase;
+  }
+  .plan h3{margin:10px 0 2px; font-size:16px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);}
+  .price{font-size:34px; font-weight:700; margin:4px 0;}
+  .price span{font-size:15px; font-weight:400; color:var(--muted);}
+  .plan ul{padding-left:18px; margin:14px 0; font-size:14px; color:var(--ink);}
+  .plan li{margin-bottom:6px;}
+
+  .issue{
+    border:1px solid var(--line); border-radius:10px; padding:28px; background:#fff;
+    margin-top:10px;
+  }
+  .issue h3{margin-top:0; font-size:20px;}
+  .issue .meta{font-size:13px; color:var(--muted); margin-bottom:18px; text-transform:uppercase; letter-spacing:.03em;}
+  .issue h4{
+    font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--accent);
+    margin:22px 0 8px; border-bottom:2px solid var(--accent-light); padding-bottom:4px;
+  }
+  .issue p{margin:0 0 10px; font-size:15px;}
+  .email-block{
+    background:#f7f5ef; border:1px dashed var(--line); border-radius:8px; padding:16px 18px;
+    font-size:14px; white-space:pre-wrap; font-family:"Courier New",monospace;
+  }
+  .source-note{font-size:12.5px; color:var(--muted); margin-top:4px; font-style:italic;}
+
+  .whatyouget ul{list-style:none; padding:0; margin:0; display:grid; gap:14px;}
+  .whatyouget li{
+    border-left:3px solid var(--accent); padding-left:14px; font-size:15px;
+  }
+  .whatyouget strong{display:block; margin-bottom:2px;}
+
+  form.signup{
+    background:#fff; border:1px solid var(--line); border-radius:10px; padding:28px; margin-top:10px;
+  }
+  .field{margin-bottom:14px;}
+  label{display:block; font-size:13px; font-weight:600; margin-bottom:5px;}
+  input[type=text], input[type=email]{
+    width:100%; padding:11px 12px; border:1px solid #c9c5ba; border-radius:6px; font-size:15px;
+  }
+  select{
+    width:100%; padding:11px 12px; border:1px solid #c9c5ba; border-radius:6px; font-size:15px; background:#fff;
+  }
+  .submit-btn{
+    background:var(--accent); color:#fff; border:none; padding:13px 26px; border-radius:6px;
+    font-size:15px; font-weight:600; cursor:pointer; width:100%;
+  }
+  .form-note{font-size:12.5px; color:var(--muted); margin-top:10px;}
+
+  footer{padding:30px 0 50px; text-align:center; color:var(--muted); font-size:13px;}
+
+  @media (max-width:600px){
+    .pricing{flex-direction:column;}
+    .cta-row{flex-direction:column;}
+    .btn{text-align:center;}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">For solo CPAs &amp; EAs — 2026 filing season</div>
+    <h1>One tax change. One client email. Five minutes, every Monday.</h1>
+    <p class="sub">You already know the rules changed. You don't have time to figure out which of your 60 clients it hits and write 60 explanations before January. The Monday Memo does that part for you.</p>
+    <div class="cta-row">
+      <a href="#signup" class="btn btn-primary">Get the first issue</a>
+      <a href="#sample" class="btn btn-secondary">Read a full sample issue</a>
+    </div>
+  </div>
+</header>
+
+<section id="offer">
+  <div class="wrap">
+    <h2>The offer</h2>
+    <p class="lede">Every Monday morning, one email with a fixed structure — built so you can act on it in five minutes, not research it for an hour.</p>
+    <div class="whatyouget">
+      <ul>
+        <li><strong>What changed</strong> — one item, ~100 words, cited to the primary source (IRS notice, statute section). No wading through a 40-page bill.</li>
+        <li><strong>Who it hits</strong> — the exact client profile this touches, so you can filter your own list in seconds.</li>
+        <li><strong>Your one action this week</strong> — a single imperative sentence. Not "consider reviewing" — the actual thing to do.</li>
+        <li><strong>Client email, ready to send</strong> — ~120 words, plain English, no liability-creating promises, subject line included. Copy, paste, personalize the name, send.</li>
+        <li><strong>On the radar</strong> — two lines on what's coming next, so nothing catches you by surprise in March.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <h2>Pricing</h2>
+    <p class="lede">Priced against one billable hour, not against a newsletter. One avoided hour of client-email drafting a month pays for the year.</p>
+    <div class="pricing">
+      <div class="plan featured">
+        <h3>Annual</h3>
+        <div class="price">$349<span>/year</span></div>
+        <ul>
+          <li>Covers the full 2026 filing season</li>
+          <li>Two months free vs. monthly</li>
+          <li>One decision, done — no renewal to think about mid-season</li>
+        </ul>
+      </div>
+      <div class="plan">
+        <h3>Monthly</h3>
+        <div class="price">$39<span>/month</span></div>
+        <ul>
+          <li>Cancel anytime</li>
+          <li>Good if you want to try one month first</li>
+          <li>No contract, no setup</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sample">
+  <div class="wrap">
+    <h2>Read a full sample issue — nothing gated</h2>
+    <p class="lede">This is exactly what lands in your inbox. No signup required to read it, no paywall halfway through.</p>
+
+    <div class="issue">
+      <h3>Issue #1 — The new tip deduction: who actually qualifies, and who doesn't</h3>
+      <div class="meta">For the week of Nov 3, 2026 filing season prep</div>
+
+      <h4>What changed</h4>
+      <p>The One Big Beautiful Bill Act (OBBBA), signed July 2025, created a new above-the-line deduction for "qualified tips" for tax years 2025&ndash;2028: up to <strong>$25,000</strong> in reported cash, charge, and tip-pool tips can be deducted, even for taxpayers who take the standard deduction. It is <strong>not</strong> a payroll tax exemption &mdash; tips are still subject to Social Security and Medicare withholding, and still must be reported on the employee's W-2 or the self-employed worker's return. The deduction phases out above $150,000 MAGI ($300,000 MFJ). The IRS published a preliminary list of qualifying occupations in October 2025 guidance; it's broader than servers and bartenders but excludes many professional roles even if they occasionally receive gratuities.</p>
+      <p class="source-note">Primary source: IRS Notice 2025-62; OBBBA &sect;70201 (Pub. L. 119-21).</p>
+
+      <h4>Who it hits</h4>
+      <p>Any client with <strong>W-2 or 1099 income that includes reported tips</strong>: restaurant and bar staff, salon and spa workers, delivery drivers, and self-employed tipped workers. It does <strong>not</strong> hit clients whose "tips" are really service charges or automatic gratuities added by the employer &mdash; those are wages, not tips, under the IRS definition.</p>
+
+      <h4>Your one action this week</h4>
+      <p>Pull the client list and flag anyone with tip income reported on a W-2 Box 7 or self-employment records, so you can collect accurate 2025 tip totals before their appointment instead of reconstructing it from memory in March.</p>
+
+      <h4>Client email — ready to send</h4>
+      <div class="email-block">Subject: A quick heads-up on a new deduction for your tip income
+
+Hi [Client Name],
+
+There's a new federal deduction for 2025 that may apply to you if you report tip income. Starting this year, you can deduct up to $25,000 of reported tips from your taxable income — even if you don't itemize. This doesn't change what gets withheld from your paycheck for Social Security and Medicare; it only reduces the income tax on that portion.
+
+To use it, I'll need an accurate total of your reported tips for 2025 — not an estimate. If you have pay stubs or a tip log, please start pulling those together now rather than in April.
+
+If you have questions about whether this applies to your specific job, reply here and I'll take a look before we meet.
+
+Best,
+[Your Name]</div>
+
+      <h4>On the radar</h4>
+      <p>The IRS is expected to finalize the full occupation list and issue a dedicated reporting form before the 2026 filing season opens. Overtime pay gets a parallel above-the-line deduction under the same law — that's issue #2.</p>
+    </div>
+  </div>
+</section>
+
+<section id="signup">
+  <div class="wrap">
+    <h2>Get the next issue</h2>
+    <p class="lede">Join now and the next Monday Memo lands in your inbox. No spam, one email a week, unsubscribe anytime.</p>
+    <form class="signup" action="" method="post" onsubmit="return false;">
+      <div class="field">
+        <label for="name">Name</label>
+        <input type="text" id="name" name="name" placeholder="Jane Smith, EA" required>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="jane@yourpractice.com" required>
+      </div>
+      <div class="field">
+        <label for="plan">Plan</label>
+        <select id="plan" name="plan">
+          <option value="annual">Annual — $349/yr (best value)</option>
+          <option value="monthly">Monthly — $39/mo</option>
+        </select>
+      </div>
+      <button type="submit" class="submit-btn">Reserve my spot</button>
+      <p class="form-note">This form doesn't charge you anything yet — checkout links are coming. We'll email you directly when they're ready.</p>
+    </form>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    The Monday Memo &mdash; built for solo CPAs and EAs with no staff and no research subscription.<br>
+    Not legal or tax advice to end clients; always review before sending.
+  </div>
+</footer>
+
+</body>
+</html>

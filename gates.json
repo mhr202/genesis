@@ -1,0 +1,377 @@
+{
+  "_comment": "Trust level per action. auto = runs silently. gated = pauses for founder approval. prohibited = blocked in this version. allowed_agents: tools that only a named agent_type (from the hook payload) may call. \"@specialists\" in allowed_agents admits any staged specialist definition (Phase 4.3).",
+  "post_feed": "auto",
+  "check_domain": "auto",
+  "draft_email": "auto",
+  "create_stripe_product": "auto",
+  "record_spend": "auto",
+  "deploy_site": "gated",
+  "send_email": "gated",
+  "charge_customer": "gated",
+  "register_domain": "prohibited",
+  "run_ad": "prohibited",
+  "grounding_check": "auto",
+  "record_research": "auto",
+  "list_research": "auto",
+  "ping": "auto",
+  "begin_sprint": "auto",
+  "use_venture": "auto",
+  "list_ventures": "auto",
+  "readiness": "auto",
+  "send_email_batch": "gated",
+  "record_payment": "gated",
+  "configure_venture": "gated",
+  "desk_propose": "auto",
+  "desk_list": "auto",
+  "desk_due": "auto",
+  "desk_record_execution": "auto",
+  "desk_decide": "gated",
+  "allowed_agents": {
+    "begin_sprint": [
+      "atlas"
+    ],
+    "use_venture": [
+      "atlas"
+    ],
+    "record_research": [
+      "research"
+    ],
+    "record_evaluation": [
+      "evaluator"
+    ],
+    "record_critique": [
+      "critic"
+    ],
+    "record_decision": [
+      "decision"
+    ],
+    "list_evaluations": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "decision"
+    ],
+    "select_specialist": [
+      "atlas"
+    ],
+    "list_specialists": [
+      "atlas"
+    ],
+    "find_specialist": [
+      "atlas"
+    ],
+    "request_specialist": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision"
+    ],
+    "review_recruitment": [
+      "atlas"
+    ],
+    "activate_specialist": [
+      "atlas"
+    ],
+    "cancel_specialist": [
+      "atlas"
+    ],
+    "retire_specialist": [
+      "atlas"
+    ],
+    "list_instances": [
+      "atlas"
+    ],
+    "get_instance": [
+      "atlas"
+    ],
+    "send_message": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "read_message": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "acknowledge_message": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "list_inbox": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "list_thread": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "lookup_agent": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "list_unresolved_messages": [
+      "atlas"
+    ],
+    "transport_inspect": [
+      "atlas"
+    ],
+    "transport_claim": [
+      "atlas"
+    ],
+    "transport_report": [
+      "atlas"
+    ],
+    "open_task": [
+      "atlas"
+    ],
+    "close_task": [
+      "atlas"
+    ],
+    "resolve_escalation": [
+      "atlas"
+    ],
+    "request_contribution": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "record_revision": [
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops"
+    ],
+    "review_revision": [
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "report_task_outcome": [
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "escalate": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ],
+    "collaboration_inspect": [
+      "atlas",
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision",
+      "@specialists"
+    ]
+  },
+  "record_evaluation": "auto",
+  "list_evaluations": "auto",
+  "record_critique": "auto",
+  "list_critiques": "auto",
+  "record_decision": "auto",
+  "list_decisions": "auto",
+  "verify_content": "auto",
+  "list_specialists": "auto",
+  "find_specialist": "auto",
+  "select_specialist": "auto",
+  "request_specialist": "auto",
+  "review_recruitment": "auto",
+  "activate_specialist": "auto",
+  "cancel_specialist": "auto",
+  "retire_specialist": "auto",
+  "list_instances": "auto",
+  "get_instance": "auto",
+  "recruitment": {
+    "_comment": "Phase 4.2 recruitment policy. launchers: agent types allowed to launch a specialist (main session = atlas). max_turns_cap is a HARD runtime limit (file maxTurns); timeout/budget are ADVISORY (reconciled server-side, Atlas must TaskStop).",
+    "launchers": [
+      "atlas"
+    ],
+    "max_concurrent": 2,
+    "max_per_sprint": 5,
+    "default_timeout_minutes": 20,
+    "starting_grace_seconds": 120,
+    "max_turns_cap": 40,
+    "max_budget_usd": 5,
+    "min_output_chars": 200,
+    "max_output_store_chars": 20000,
+    "max_requests_per_sprint": 20,
+    "max_launch_refusals": 3
+  },
+  "send_message": "auto",
+  "read_message": "auto",
+  "acknowledge_message": "auto",
+  "list_inbox": "auto",
+  "list_thread": "auto",
+  "lookup_agent": "auto",
+  "list_unresolved_messages": "auto",
+  "messaging": {
+    "_comment": "Phase 4.3 mailbox policy (ADR-007). Sizes are hard server-side limits; stale_after_minutes only labels QUEUED messages as unresolved for Atlas. max_unresolved_disagreements: DISAGREEMENT messages in one thread with no escalation or completion after them; reaching it makes transport_claim refuse the wake-up and escalate (Phase 4.5).",
+    "max_body_chars": 8000,
+    "preview_chars": 120,
+    "max_evidence_refs": 20,
+    "max_thread_depth": 32,
+    "max_thread_messages": 200,
+    "max_messages_per_sprint": 500,
+    "max_expiry_days": 30,
+    "stale_after_minutes": 60,
+    "max_page": 50,
+    "max_thread_page": 100,
+    "max_unresolved_disagreements": 3
+  },
+  "transport_inspect": "auto",
+  "transport_claim": "auto",
+  "transport_report": "auto",
+  "open_task": "auto",
+  "request_contribution": "auto",
+  "record_revision": "auto",
+  "review_revision": "auto",
+  "report_task_outcome": "auto",
+  "close_task": "auto",
+  "escalate": "auto",
+  "resolve_escalation": "auto",
+  "collaboration_inspect": "auto",
+  "transport": {
+    "_comment": "Phase 4.4 transport coordinator policy (ADR-008). wakeable_roles: core roles the coordinator may launch/resume for a queued message (never atlas, never specialists by role). Limits are hard server-side: a claim is refused or deferred when any is reached; refusals and escalations are recorded.",
+    "wakeable_roles": [
+      "strategy",
+      "product",
+      "growth",
+      "finance",
+      "ops",
+      "research",
+      "evaluator",
+      "critic",
+      "decision"
+    ],
+    "claim_ttl_minutes": 10,
+    "max_attempts_per_message": 3,
+    "retry_backoff_seconds": 60,
+    "max_wakeups_per_sprint": 20,
+    "max_wakeups_per_recipient_per_sprint": 8,
+    "max_concurrent_wakeups": 2,
+    "max_conversation_turns": 8,
+    "max_resumes_per_agent": 2,
+    "repeated_response_threshold": 2,
+    "launch_mode": "foreground",
+    "resume_roles": true,
+    "resume_specialists": true
+  },
+  "collaboration": {
+    "_comment": "Phase 4.5 collaboration policy (ADR-009). Hard server-side limits on collaboration records. artifact_root is the only directory a revision may be recorded against, resolved through symlinks and never escaped; max_file_bytes bounds what the server will read and hash.",
+    "max_tasks_per_sprint": 50,
+    "max_requests_per_task": 40,
+    "max_artifacts_per_task": 20,
+    "max_revisions_per_artifact": 20,
+    "max_positions_per_escalation": 8,
+    "max_escalations_per_sprint": 40,
+    "max_objective_chars": 1000,
+    "max_summary_chars": 2000,
+    "max_findings_chars": 4000,
+    "max_excerpt_chars": 4000,
+    "max_file_bytes": 2000000,
+    "max_evidence_refs": 20,
+    "max_page": 50,
+    "artifact_root": "company"
+  }
+}

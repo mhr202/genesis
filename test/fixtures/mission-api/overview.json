@@ -1,0 +1,148 @@
+{
+ "sprint": "sprint-2026-11-04-alpha-sprint",
+ "meta": {
+  "sprint_id": "sprint-2026-11-04-alpha-sprint",
+  "name": "alpha sprint",
+  "idea": null,
+  "started_at": "2026-11-04T23:53:44.895Z",
+  "today": "2026-11-04",
+  "event_id": "abf72044-3635-4d82-8515-e32812c4f451"
+ },
+ "overview": {
+  "sprint": {
+   "sprint_id": "sprint-2026-11-04-alpha-sprint",
+   "name": "alpha sprint",
+   "idea": null,
+   "started_at": "2026-11-04T23:53:44.895Z",
+   "today": "2026-11-04",
+   "event_id": "abf72044-3635-4d82-8515-e32812c4f451"
+  },
+  "as_of": "2026-11-04T23:53:45.243Z",
+  "last_seq": 130,
+  "store": {
+   "events": 131,
+   "last_seq": 131,
+   "chain": {
+    "ok": true,
+    "count": 131,
+    "head": "878e41ecc4d20d4914be01308aa5b6dea48275391ff0de413624777735ecce07",
+    "anchor": {
+     "count": 131,
+     "matches": true
+    }
+   },
+   "scope": "the whole store, every sprint"
+  },
+  "lifecycle_last_seq": 130,
+  "agents": {
+   "role_mailboxes_used": 3,
+   "specialist_instances": 1,
+   "specialist_instances_active": 1,
+   "runtime_executions": 1,
+   "note": "ACTIVE is the last instance state the store recorded, not a live process: Genisis has no daemon. It may have been set by a SubagentStart, inferred when a start was not observed, or set by a resume on a later wake-up, and nothing clears it until a tool call triggers reconciliation. Open the Directory to see each instance's own recorded states."
+  },
+  "tasks": {
+   "total": 2,
+   "open": 2,
+   "closed": 0,
+   "closed_verified": 0,
+   "closed_unverified": 0
+  },
+  "messages": {
+   "total": 7,
+   "by_state": {
+    "QUEUED": 3,
+    "DELIVERED": 4,
+    "ACKNOWLEDGED": 0,
+    "FAILED": 0,
+    "EXPIRED": 0
+   },
+   "by_label": {
+    "QUEUED": 3,
+    "TRANSPORT REQUESTED": 0,
+    "RUNTIME STARTED": 0,
+    "RUNTIME ACCEPTED": 0,
+    "DELIVERED": 4,
+    "ACKNOWLEDGED": 0,
+    "FAILED": 0,
+    "EXPIRED": 0,
+    "ESCALATED": 0
+   },
+   "stalled": 0,
+   "threads": 4
+  },
+  "signals": {
+   "unresolved_escalations": 1,
+   "awaiting_founder": 0,
+   "transport_failures": 0,
+   "stalled_messages": 0,
+   "superseded_acceptances": 0,
+   "pending_founder_gates_this_sprint": 0,
+   "pending_founder_gates_store_wide": 0,
+   "pending_founder_gates_no_sprint_recorded": 0,
+   "note": "These are counts of individual signals, not of things needing the founder: one message can raise two of them. The Founder Attention Center is the authority on how many items need a decision, and this page's own card is built from it. Stale-on-disk acceptances are not counted here either, because the overview reads no files."
+  },
+  "limits": {
+   "unresolved_disagreement_cap": 3,
+   "unresolved_disagreements_open": 0,
+   "unresolved_disagreement_messages": 0,
+   "wakeups_per_sprint_cap": 20,
+   "wakeups_used": 0
+  },
+  "money": {
+   "revenue": {
+    "simulated": {
+     "unverified": 0,
+     "verified": 0,
+     "disputed": 0
+    },
+    "test": {
+     "unverified": 0,
+     "verified": 0,
+     "disputed": 0
+    },
+    "live": {
+     "unverified": 0,
+     "verified": 0,
+     "disputed": 0
+    }
+   },
+   "spend": {
+    "simulated": {
+     "unverified": 0,
+     "verified": 0,
+     "disputed": 0
+    },
+    "test": {
+     "unverified": 0,
+     "verified": 0,
+     "disputed": 0
+    },
+    "live": {
+     "unverified": 0,
+     "verified": 0,
+     "disputed": 0
+    }
+   },
+   "customers": {
+    "simulated": 0,
+    "test": 0,
+    "live": 0
+   },
+   "note": "Money is bucketed by the store's own mode × verification vocabulary and is never summed into one headline. A `simulated` bucket is not business performance."
+  },
+  "resource_usage": {
+   "tokens": "Not measured",
+   "cost_usd": "Not measured",
+   "wall_clock": "Not measured",
+   "note": "Genisis records no token or cost data today. Cost accounting is Phase 4.9 and has not been built, so this is reported as Not measured rather than as zero."
+  },
+  "simulated": {
+   "source": "mcp/actions.js MODES table — a property of the tools, not a row in this store",
+   "collaboration_tools_declare_mode": "simulated",
+   "rows_in_this_sprint_recording_a_mode": 0,
+   "rows_in_this_sprint": 52,
+   "note": "Every Phase 4.2-4.5 collaboration, messaging, transport and recruitment tool declares mode `simulated`: the records describe real agent work with no external side effect. The lifecycle rows themselves carry no mode, so that statement comes from the tool definitions, not from this sprint's rows. A verified task close means the facts were re-derived from the store, NOT that a payment, deployment or customer exists."
+  }
+ }
+}

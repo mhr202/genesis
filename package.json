@@ -1,0 +1,42 @@
+{
+  "name": "genesis-agents",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agents that can act in the real world without going rogue: approvals bound to exact content, risk tiers, spend caps and a tamper-evident log. Runs on Claude Code.",
+  "type": "module",
+  "scripts": {
+    "setup": "node --no-warnings scripts/setup.js",
+    "board": "node --no-warnings scripts/board.js",
+    "test": "env -u CLAUDE_CODE_SESSION_ID -u GENESIS_SESSION_ID node --no-warnings --test \"test/**/*.test.js\"",
+    "dashboard": "GENESIS_DASHBOARD_MODE=development node --no-warnings dashboard/server.js",
+    "mcp": "node --no-warnings mcp/actions.js",
+    "outreach": "node --no-warnings scripts/outreach.js",
+    "reset": "node --no-warnings scripts/reset.js",
+    "archive": "node --no-warnings scripts/archive.js",
+    "export": "node --no-warnings scripts/export.js",
+    "migrate": "node --no-warnings scripts/migrate-legacy.js",
+    "verify-sources": "node --no-warnings scripts/verify-sources.js",
+    "operator": "node --no-warnings scripts/operator.js",
+    "authorize": "node --no-warnings scripts/founder-authorize.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.23.8"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mhr202/genesis.git"
+  },
+  "keywords": [
+    "ai-agents",
+    "claude-code",
+    "mcp",
+    "human-in-the-loop",
+    "audit-log",
+    "approvals"
+  ]
+}

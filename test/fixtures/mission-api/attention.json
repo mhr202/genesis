@@ -1,0 +1,142 @@
+{
+ "sprint": "sprint-2026-11-04-alpha-sprint",
+ "items": [
+  {
+   "id": "escalation:esc-8119b52ec8b64332",
+   "severity": "blocked",
+   "kind": "unsettled_escalation",
+   "what_happened": "Escalation esc-8119b52ec8b64332 on task pricing is OPEN. It was opened by atlas with 2 recorded position(s).",
+   "why_it_needs_attention": "An unsettled escalation blocks a `completed` close on task pricing and stops further wake-ups on it.",
+   "agents": [
+    "atlas",
+    "strategy",
+    "finance"
+   ],
+   "evidence": [
+    {
+     "type": "event",
+     "ref": "13a0c1b7-fc85-4049-a59f-ece7d083994a"
+    }
+   ],
+   "recorded_at": "2026-11-04T23:53:45.015Z",
+   "question": "Should the price be $19 or $29 for launch?",
+   "missing_information": [
+    "A willingness-to-pay signal from real solo accountants at each price point."
+   ],
+   "recommended_action": "Run a five-customer willingness-to-pay check before locking either price.",
+   "founder_approval_required": true,
+   "available_action": "Atlas records the outcome with resolve_escalation (Atlas-only). The founder's decision is relayed through that tool so it lands in the audit trail.",
+   "reversible": "The resolution is an appended record. It can be superseded by a later escalation but not erased.",
+   "control_available_in_ui": false,
+   "reason_no_control": "Mission Control exposes no mutation endpoint. Acting on this would require a new privileged write path, which is a founder decision, not a dashboard feature."
+  },
+  {
+   "id": "task:landing-page",
+   "severity": "blocked",
+   "kind": "open_task_with_gaps",
+   "what_happened": "Task landing-page (owner product) is still OPEN with 2 unmet dependencies: outcome_claim missing, result no_deliverable.",
+   "why_it_needs_attention": "These are exactly the checks a `completed` close would have to pass. Until they are met the task cannot close as completed.",
+   "agents": [
+    "product",
+    "atlas"
+   ],
+   "evidence": [
+    {
+     "type": "event",
+     "ref": "2d387dae-a44d-4370-9a36-eab11813469e"
+    }
+   ],
+   "recorded_at": "2026-11-04T23:53:45.020Z",
+   "objective": "Ship the landing page with a security review before deploy.",
+   "gaps": [
+    {
+     "kind": "outcome_claim",
+     "state": "missing",
+     "reason": "the owner product has not reported an outcome (report_task_outcome)"
+    },
+    {
+     "kind": "result",
+     "state": "no_deliverable",
+     "reason": "no deliverable was recorded against landing-page (record_revision); messages alone are not a result, so this outcome cannot be verified"
+    }
+   ],
+   "unchecked": [],
+   "available_action": "Either the work finishes and the gaps close, or Atlas closes the task honestly as completed_unverified / blocked with the gaps recorded.",
+   "reversible": "A close is final for the task; the record of why is permanent.",
+   "control_available_in_ui": false,
+   "reason_no_control": "Mission Control exposes no mutation endpoint. Acting on this would require a new privileged write path, which is a founder decision, not a dashboard feature."
+  },
+  {
+   "id": "task:pricing",
+   "severity": "blocked",
+   "kind": "open_task_with_gaps",
+   "what_happened": "Task pricing (owner strategy) is still OPEN with 2 unmet dependencies: escalation open, outcome_claim missing.",
+   "why_it_needs_attention": "These are exactly the checks a `completed` close would have to pass. Until they are met the task cannot close as completed.",
+   "agents": [
+    "strategy",
+    "atlas",
+    "finance",
+    "research"
+   ],
+   "evidence": [
+    {
+     "type": "event",
+     "ref": "6bee5ab0-062b-4317-9a78-d46553ce1c03"
+    }
+   ],
+   "recorded_at": "2026-11-04T23:53:44.905Z",
+   "objective": "Lock the price for the weekly newsletter and record the rationale (pricing).",
+   "gaps": [
+    {
+     "kind": "escalation",
+     "escalation_id": "esc-8119b52ec8b64332",
+     "state": "open",
+     "reason": "escalation esc-8119b52ec8b64332 is unresolved: Should the price be $19 or $29 for launch?"
+    },
+    {
+     "kind": "outcome_claim",
+     "state": "missing",
+     "reason": "the owner strategy has not reported an outcome (report_task_outcome)"
+    }
+   ],
+   "unchecked": [],
+   "available_action": "Either the work finishes and the gaps close, or Atlas closes the task honestly as completed_unverified / blocked with the gaps recorded.",
+   "reversible": "A close is final for the task; the record of why is permanent.",
+   "control_available_in_ui": false,
+   "reason_no_control": "Mission Control exposes no mutation endpoint. Acting on this would require a new privileged write path, which is a founder decision, not a dashboard feature."
+  }
+ ],
+ "counts": {
+  "founder_decision": 0,
+  "blocked": 3,
+  "degraded": 0,
+  "informational": 0
+ },
+ "by_kind": {
+  "pending_business_gate": 0,
+  "unsettled_escalation": 1,
+  "stalled_message": 0,
+  "transport_escalated": 0,
+  "acceptance_stale": 0,
+  "acceptance_superseded": 0,
+  "open_task_with_gaps": 2,
+  "unresolved_disagreements": 0,
+  "phantom_instance": 0,
+  "fold_anomalies": 0,
+  "incomplete_examination": 0
+ },
+ "total": 3,
+ "examination": {
+  "tasks_examined": 2,
+  "tasks_not_examined": 0,
+  "files_read": 1,
+  "files_not_read": 0,
+  "task_budget": 40,
+  "file_budget": 60,
+  "complete": true
+ },
+ "gates_scope": "this sprint, with gates recorded before any sprint began counted separately",
+ "gates_in_other_sprints": 0,
+ "empty_state": null,
+ "authority_note": "This panel reports. It cannot approve, retry or override anything: Mission Control has no mutation endpoint, and the existing approval gates stay where they are."
+}

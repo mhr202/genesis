@@ -1,0 +1,22 @@
+{
+ "what_this_is": "Phase 4.9: real /api/* read-model responses, captured from a store built by test/helpers/collab-fixture.js driving the project's own MCP server and hooks. Inputs for test/mission-ui.test.js. EVIDENCE LABEL: [fixture] — no Claude Code session ran.",
+ "captured_at": "2026-11-04T23:53:45.306Z",
+ "sprint": "sprint-2026-11-04-alpha-sprint",
+ "other_sprint": "sprint-2026-11-04-beta-sprint",
+ "hostile_message_id": "msg-0cfd6552ebf2271d",
+ "artifact_id": "art-1e3d07b50cc56ef1",
+ "task": "pricing",
+ "specialist": null,
+ "routes": [
+  "sprints",
+  "overview",
+  "directory",
+  "threads",
+  "timeline",
+  "artifacts",
+  "attention",
+  "thread",
+  "message",
+  "artifact"
+ ]
+}

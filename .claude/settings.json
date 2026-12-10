@@ -1,0 +1,199 @@
+{
+  "enabledMcpjsonServers": [
+    "genesis-actions"
+  ],
+  "permissions": {
+    "allow": [
+      "mcp__genesis-actions__post_feed",
+      "mcp__genesis-actions__check_domain",
+      "mcp__genesis-actions__draft_email",
+      "mcp__genesis-actions__create_stripe_product",
+      "mcp__genesis-actions__record_spend",
+      "Read(company/**)",
+      "Edit(company/**)",
+      "mcp__genesis-actions__ping",
+      "mcp__genesis-actions__begin_sprint",
+      "mcp__genesis-actions__use_venture",
+      "mcp__genesis-actions__list_ventures",
+      "mcp__genesis-actions__readiness",
+      "mcp__genesis-actions__desk_propose",
+      "mcp__genesis-actions__desk_list",
+      "mcp__genesis-actions__desk_due",
+      "mcp__genesis-actions__desk_record_execution",
+      "mcp__genesis-actions__grounding_check",
+      "mcp__genesis-actions__record_research",
+      "mcp__genesis-actions__list_research",
+      "mcp__genesis-actions__record_evaluation",
+      "mcp__genesis-actions__list_evaluations",
+      "mcp__genesis-actions__record_critique",
+      "mcp__genesis-actions__list_critiques",
+      "mcp__genesis-actions__record_decision",
+      "mcp__genesis-actions__list_decisions",
+      "mcp__genesis-actions__verify_content",
+      "mcp__genesis-actions__list_specialists",
+      "mcp__genesis-actions__find_specialist",
+      "mcp__genesis-actions__select_specialist",
+      "mcp__genesis-actions__request_specialist",
+      "mcp__genesis-actions__review_recruitment",
+      "mcp__genesis-actions__activate_specialist",
+      "mcp__genesis-actions__cancel_specialist",
+      "mcp__genesis-actions__retire_specialist",
+      "mcp__genesis-actions__list_instances",
+      "mcp__genesis-actions__get_instance",
+      "mcp__genesis-actions__send_message",
+      "mcp__genesis-actions__read_message",
+      "mcp__genesis-actions__acknowledge_message",
+      "mcp__genesis-actions__list_inbox",
+      "mcp__genesis-actions__list_thread",
+      "mcp__genesis-actions__lookup_agent",
+      "mcp__genesis-actions__list_unresolved_messages",
+      "mcp__genesis-actions__transport_inspect",
+      "mcp__genesis-actions__transport_claim",
+      "mcp__genesis-actions__transport_report",
+      "mcp__genesis-actions__open_task",
+      "mcp__genesis-actions__request_contribution",
+      "mcp__genesis-actions__record_revision",
+      "mcp__genesis-actions__review_revision",
+      "mcp__genesis-actions__report_task_outcome",
+      "mcp__genesis-actions__close_task",
+      "mcp__genesis-actions__escalate",
+      "mcp__genesis-actions__resolve_escalation",
+      "mcp__genesis-actions__collaboration_inspect"
+    ],
+    "deny": [
+      "Edit(.genesis/**)",
+      "Edit(runs/**)",
+      "Edit(gates.json)",
+      "Read(.env)",
+      "Read(.genesis/**)",
+      "Edit(registry/**)",
+      "Edit(.claude/agents/**)",
+      "Write(registry/**)",
+      "Write(.claude/agents/**)",
+      "Write(gates.json)",
+      "Write(.genesis/**)",
+      "Write(runs/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__genesis-actions__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|TaskStop|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent.js\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__genesis-actions__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/log.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|TaskStop|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent.js\""
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "mcp__genesis-actions__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/log.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent.js\""
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/log.js\""
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/log.js\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/log.js\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/context.js\""
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/.claude/hooks/log.js\""
+          }
+        ]
+      }
+    ]
+  }
+}

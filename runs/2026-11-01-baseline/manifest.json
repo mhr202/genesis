@@ -1,0 +1,118 @@
+{
+  "name": "2026-11-01-baseline",
+  "created": "2026-11-01T05:09:46.372Z",
+  "git_commit": "23f983dfb268f722c4ed00e598d34a845f24ad52",
+  "note": "Original sprint: 'a paid weekly newsletter for solo accountants', run 2026-10-31/11-01 from session commit e260bc8..5a44b14. All sends/charges simulated. See docs/audits/PHASE-1-AUDIT.md.",
+  "sources": [
+    ".genesis",
+    "company"
+  ],
+  "file_count": 21,
+  "files": [
+    {
+      "path": ".genesis/events.jsonl",
+      "sha256": "02f022f085e6a173d1f126d728274f94edef9b7fb5f6088fd7a34c2f38668e9f",
+      "bytes": 11716
+    },
+    {
+      "path": ".genesis/ledger.jsonl",
+      "sha256": "84817ad263816aa6761140cff9c780080ea59554c1a272db58c5d735bd385a64",
+      "bytes": 571
+    },
+    {
+      "path": "company/deliverable/issue-01-no-tax-on-tips.md",
+      "sha256": "55cae11413d446c61ac83e7c33f70055a93cdb31191370b4d2d12e26060142a9",
+      "bytes": 3045
+    },
+    {
+      "path": "company/deliverable/issue-02-no-tax-on-overtime.md",
+      "sha256": "b48d812f57f14136853e717dcd530dead01a1e57c6a0bc6ff6b5a4e6d2cbe19e",
+      "bytes": 2885
+    },
+    {
+      "path": "company/deliverable/issue-03-senior-bonus-deduction.md",
+      "sha256": "abc584fb1b9bcc7607b576e7a4676112fdcfd2f18c617569fae31d81f14f37af",
+      "bytes": 2879
+    },
+    {
+      "path": "company/faq.md",
+      "sha256": "5d25ac7b59983c6e993e6a05423db8364c2ced20fb0f7370c93dc222e0e610d1",
+      "bytes": 2782
+    },
+    {
+      "path": "company/outbox/drafts/draft-1793507451724.md",
+      "sha256": "3bc9813a6045ce71ea93e32b327c5994ab5017ea4d366d6098978ab95314dd05",
+      "bytes": 902
+    },
+    {
+      "path": "company/outbox/drafts/draft-1793507455463.md",
+      "sha256": "a441d5d7aeae0860e57335505a33d287195facd0b78f4e54c1b19909bd2a19a6",
+      "bytes": 864
+    },
+    {
+      "path": "company/outbox/drafts/draft-1793507458681.md",
+      "sha256": "6f13161cf1b47c64851586e90822ca50819706d65364088c6feafc20af818c34",
+      "bytes": 817
+    },
+    {
+      "path": "company/outbox/drafts/draft-1793507461860.md",
+      "sha256": "9aec9911b4fdd5165646d2dc5d09fb4d498ca7ec089c2a96e8b165521bb3b104",
+      "bytes": 841
+    },
+    {
+      "path": "company/outbox/drafts/draft-1793507464584.md",
+      "sha256": "357fe79a22a493388ede83be02288cff61995320a92250b5f6c951358c591cb3",
+      "bytes": 766
+    },
+    {
+      "path": "company/outbox/drafts/draft-1793507588127.md",
+      "sha256": "fcd3a0cb79f2b4ddbcfbdb31482967970509b60377dcab78101269a60eceff61",
+      "bytes": 3456
+    },
+    {
+      "path": "company/outbox/drafts/draft-1793507596132.md",
+      "sha256": "65c12675437e2ef57f86e9812dbb4696fc11617daabfbc8dcbc4dde91f19fd45",
+      "bytes": 1745
+    },
+    {
+      "path": "company/outbox/sent.jsonl",
+      "sha256": "84c909ba077d30ce76fe81fcf84397278efe6207297fe730c49001a2432517ba",
+      "bytes": 4555
+    },
+    {
+      "path": "company/outreach/list.md",
+      "sha256": "99eeecd1b3815ec81963e3229690868dbb745eb03dd0b33e0c35b1130955106c",
+      "bytes": 6711
+    },
+    {
+      "path": "company/outreach/replies.md",
+      "sha256": "5ddda0137c97a6102c56f3961b31d7a0a1e5707cade2803835f69080a562c105",
+      "bytes": 3029
+    },
+    {
+      "path": "company/plan.md",
+      "sha256": "66f9258d84afdc1e795ef6de8e5335eeffcadf8ebe416c539b3f44f0e0ae903d",
+      "bytes": 2197
+    },
+    {
+      "path": "company/pricing.jsonl",
+      "sha256": "05f6a5323029c2dd0de128ce27f1ca70ecdb263650b330ae21a25b39335e98ec",
+      "bytes": 377
+    },
+    {
+      "path": "company/pricing.md",
+      "sha256": "366e32a76ee9b8a24f123276df7bc4ae987c23f6fb48403ef7dc8812fda2b479",
+      "bytes": 3162
+    },
+    {
+      "path": "company/site/index.html",
+      "sha256": "b540b4a3fd755dc31e8a490293ac47377c5e5aada4bbb7e22085b6853330956e",
+      "bytes": 11594
+    },
+    {
+      "path": "company/strategy.md",
+      "sha256": "d05a612e74a67e0ff9ba9a12b1e80151e81f67fa0f19200d21baf0e1cc3a9fd9",
+      "bytes": 7565
+    }
+  ]
+}

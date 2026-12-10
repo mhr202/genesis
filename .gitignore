@@ -1,0 +1,7 @@
+node_modules/
+.env
+/.genesis/
+/company/
+/.claude/agents/genesis-active/
+.DS_Store
+.dashboard.log

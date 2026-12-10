@@ -1,0 +1,563 @@
+{
+ "sprint": "sprint-2026-11-04-alpha-sprint",
+ "roles": [
+  {
+   "role_id": "critic",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "critical-review"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__record_critique",
+    "mcp__genesis-actions__list_critiques",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Vale, Genesis independent critic. Challenges the quality of research and the soundness of the opportunity evaluation — without seeing evaluation scores first. Every challenge must cite a research event ID or identify a specific missing piece of evidence. Can recommend rejection. Use after research is recorded, before or independently of the evaluator's scores.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "decision",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "decision-synthesis"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__list_evaluations",
+    "mcp__genesis-actions__list_critiques",
+    "mcp__genesis-actions__record_decision",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Arbor, Genesis decision engine. Synthesizes the evaluation and critique into a final sprint decision — PROCEED, VALIDATE CHEAPLY, PIVOT, or REJECT. Uses both inputs; never defaults to PROCEED when evidence is ambiguous. Use after both the evaluator and critic have recorded their findings.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "evaluator",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "opportunity-evaluation"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__record_evaluation",
+    "mcp__genesis-actions__list_evaluations",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Scout, Genesis opportunity evaluator. Scores a business idea against 13 criteria using recorded research findings as evidence. Produces a structured evaluation with a PROCEED/VALIDATE CHEAPLY/PIVOT/REJECT recommendation. Use after research is recorded and before the critic runs.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "finance",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "finance-operations"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__create_stripe_product",
+    "mcp__genesis-actions__record_spend",
+    "mcp__genesis-actions__charge_customer",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__request_specialist",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__record_revision",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Ledger, Genesis finance lead. Sets up Stripe test products and pricing, keeps the P&L honest, and takes the first charge (founder-gated). Use for the finance and first-dollar stages of a Genesis sprint.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "growth",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "growth-outreach"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__draft_email",
+    "mcp__genesis-actions__send_email",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__request_specialist",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__record_revision",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Dash, Genesis growth lead. Builds a targeted outreach list, drafts personalized emails, and sends the best ones (founder-gated). Use for the growth stage of a Genesis sprint.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "ops",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "customer-support"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__draft_email",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__request_specialist",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__record_revision",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Milo, Genesis support and operations lead. Handles replies, writes the FAQ, and identifies the first customer ready to pay. Use for the ops stage of a Genesis sprint.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "product",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "product-delivery"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__check_domain",
+    "mcp__genesis-actions__deploy_site",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__request_specialist",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__record_revision",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Iris, Genesis product lead. Builds the landing page and the first real deliverable, picks the working name via domain checks, and deploys the site (founder-gated). Use for the product stage of a Genesis sprint.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "research",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "market-research"
+   ],
+   "tools": [
+    "WebSearch",
+    "WebFetch",
+    "Read",
+    "Glob",
+    "Grep",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__grounding_check",
+    "mcp__genesis-actions__record_research",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__request_specialist",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Rook, Genesis research lead. Grounds an idea in retrieved evidence — timing, customer problem, demand, market size, competitors, pricing, distribution, constraints — and records structured findings with sources. Use before strategy, and whenever a claim is time-sensitive or quantitative.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "strategy",
+   "name": null,
+   "specialist": false,
+   "status": "approved",
+   "capabilities": [
+    "business-strategy"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "Write",
+    "Edit",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__list_evaluations",
+    "mcp__genesis-actions__list_critiques",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__request_specialist",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__record_revision",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Vera, Genesis strategy lead. Turns a one-line idea into a locked business model — customer, offer, price, first channel, candidate names. Use for the strategy stage of a Genesis sprint.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "cloud-infrastructure-specialist",
+   "name": null,
+   "specialist": true,
+   "status": "approved",
+   "capabilities": [
+    "cloud-infrastructure"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "WebSearch",
+    "WebFetch",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Designs or reviews how the company's site and services should be hosted, deployed, backed up, and monitored, and returns a minimal, costed infrastructure plan with a deployment-readiness checklist. Read-only; never deploys or provisions.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "payments-specialist",
+   "name": null,
+   "specialist": true,
+   "status": "approved",
+   "capabilities": [
+    "payments-integration"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "WebFetch",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Reviews how the company intends to take money — checkout, subscription, webhooks, refunds, receipts, PCI scope — against the payment provider's current documentation, and returns an integration plan and risk list. Read-only; never creates products or charges anyone.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "regulatory-research-specialist",
+   "name": null,
+   "specialist": true,
+   "status": "approved",
+   "capabilities": [
+    "regulatory-research"
+   ],
+   "tools": [
+    "WebSearch",
+    "WebFetch",
+    "Read",
+    "Glob",
+    "Grep",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__grounding_check",
+    "mcp__genesis-actions__list_research",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Researches the rules a specific business must follow — licensing, consumer protection, data protection, email and marketing law, tax and invoicing obligations, industry-specific regulation — from primary sources, and returns dated, cited findings for the research agent to record. Read-only; cannot record findings itself.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "security-reviewer",
+   "name": null,
+   "specialist": true,
+   "status": "approved",
+   "capabilities": [
+    "security-threat-modeling"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__list_decisions",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Reviews a proposed or built component for security weaknesses — trust boundaries, authentication and authorization, injection, secret handling — and returns a prioritised findings list. Read-only; never fixes, never approves.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  },
+  {
+   "role_id": "ux-accessibility-reviewer",
+   "name": null,
+   "specialist": true,
+   "status": "approved",
+   "capabilities": [
+    "ux-review",
+    "accessibility-review"
+   ],
+   "tools": [
+    "Read",
+    "Glob",
+    "Grep",
+    "mcp__genesis-actions__ping",
+    "mcp__genesis-actions__post_feed",
+    "mcp__genesis-actions__send_message",
+    "mcp__genesis-actions__read_message",
+    "mcp__genesis-actions__acknowledge_message",
+    "mcp__genesis-actions__list_inbox",
+    "mcp__genesis-actions__list_thread",
+    "mcp__genesis-actions__lookup_agent",
+    "mcp__genesis-actions__request_contribution",
+    "mcp__genesis-actions__review_revision",
+    "mcp__genesis-actions__report_task_outcome",
+    "mcp__genesis-actions__escalate",
+    "mcp__genesis-actions__collaboration_inspect"
+   ],
+   "description": "Reviews a landing page, email, or deliverable for usability problems and accessibility conformance (WCAG 2.2 AA) and returns prioritised, testable fixes. Read-only; does not edit the page.",
+   "kind": "role",
+   "note": "an approved definition; this is a capability, not a running agent"
+  }
+ ],
+ "instances": [
+  {
+   "kind": "instance",
+   "instance_id": "inst-25771bfbd4106679",
+   "role_id": "security-reviewer",
+   "task_id": "landing-page",
+   "state": "ACTIVE",
+   "capabilities": [
+    "security-threat-modeling"
+   ],
+   "requested_by": "product",
+   "requested_at": "2026-11-04T23:53:45.043Z",
+   "runtime_agent_id": "a597e83dd06d3e942",
+   "reachable": true,
+   "phantom": false,
+   "note": null
+  }
+ ],
+ "executions": [
+  {
+   "runtime_agent_id": "a597e83dd06d3e942",
+   "agent_type": "security-reviewer",
+   "session_id": "S-test",
+   "starts": 1,
+   "stops": 0,
+   "first_started_at": "2026-11-04T23:53:45.199Z",
+   "last_started_at": "2026-11-04T23:53:45.199Z",
+   "last_stopped_at": null,
+   "first_seq": 118,
+   "last_seq": 118,
+   "kind": "execution",
+   "status": "started_not_stopped",
+   "note": "a SubagentStart with no matching SubagentStop. This is an unfinished invocation record, not proof that a process is running now."
+  }
+ ],
+ "mailboxes": [
+  {
+   "address": "finance",
+   "kind": "role",
+   "runtime_agent_ids": [
+    "test-finance"
+   ],
+   "messages_sent": 3,
+   "messages_received": 2
+  },
+  {
+   "address": "research",
+   "kind": "role",
+   "runtime_agent_ids": [
+    "test-research"
+   ],
+   "messages_sent": 1,
+   "messages_received": 1
+  },
+  {
+   "address": "strategy",
+   "kind": "role",
+   "runtime_agent_ids": [
+    "test-strategy"
+   ],
+   "messages_sent": 3,
+   "messages_received": 4
+  }
+ ],
+ "roles_note": null,
+ "counts": {
+  "roles": 14,
+  "instances": 1,
+  "executions": 1,
+  "mailboxes": 3
+ },
+ "liveness_note": "Genisis has no daemon and no scheduler. No agent runs between wake-ups, so this directory reports what is RECORDED (definitions, instance states, invocation records) and never claims an agent is online."
+}

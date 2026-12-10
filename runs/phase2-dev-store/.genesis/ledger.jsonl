@@ -1,0 +1,3 @@
+{"t":"2026-11-01T04:26:03.848Z","agent":"finance","type":"spend","amount":0,"note":"Domain registration (mondaytaxmemo.com or chosen alternative) — pending Product's domain-check decision, $0 logged for audit trail until registrar charge occurs."}
+{"t":"2026-11-01T04:26:04.718Z","agent":"finance","type":"spend","amount":0,"note":"Stripe account/test mode setup — no cost in test mode, $0 logged for audit trail."}
+{"t":"2026-11-01T04:34:19.872Z","agent":"finance","type":"revenue","amount":349,"note":"ea-solo-fixed-fee-pricing@example.com — Annual — $349/yr"}
