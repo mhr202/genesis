@@ -1,6 +1,13 @@
-// /genesis:discover: every candidate idea must cite a recorded signal (a supported or contradicted finding of the
-// same venture), generic ideas are flagged and cannot be kept without a reason, the screen total is computed by the
-// server, and at most five ideas are kept.
+// /genesis:discover. Ideas come from recorded signals, held to the founder's profile:
+//  1. every profile answer is required before research ("nothing" is an answer; silence is not);
+//  2. conflicting constraints are caught in code before research, naming the one to relax;
+//  3. ideas that break the profile are filtered with reasons, never silently dropped;
+//  4. every idea that passes needs an incumbent check, and one offered free or built in goes no further;
+//  5. the server picks finalists, at most one per signal type unless other types have nothing;
+//  6. validate, discover and start share one validation pipeline;
+//  7. when nothing fits, the summary says so first, names the blocking constraint and the closest idea;
+//  8. one score scale (out of 100), and no ids in what is meant for the chat.
+// The founder in most tests: part time, $2,000 budget, income within 30 days, software skills, no audience.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -8,153 +15,246 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { tmpDb } from "./helpers/tmp.js";
 import { startServer } from "./helpers/mcp-client.js";
-import { genericFlag, resolveSignal, checkCandidates, overlap, SCREEN_CRITERIA, screenWeights, weightedScore, profileViolations } from "../mcp/discovery.js";
+import { genericFlag, resolveSignal, checkCandidates, overlap, SCREEN_CRITERIA, screenWeights, weightedScore, profileViolations, profileConflicts, relaxFirst, fitSummary } from "../mcp/discovery.js";
 
 let n = 0; const key = (p) => `${p}-${process.pid}-${++n}-key`;
-const finding = (claim, status = "supported") => ({
-  agent: "research", question: "Signal (spending): what do owners already pay freelancers for?", claim, status, confidence: "medium", temporal: "current",
+const IDS = /\b[0-9a-f]{8}-[0-9a-f]{4}-|\b[0-9a-f]{8}\b/i; // event ids or 8-character prefixes
+const PROFILE = { commitment: "part_time", model: "commercial", business_types: ["software"], budget_usd: 2000, ambition: "income_soon", income_goal: "$2,000 a month",
+  risk: "low", customers: ["any"], country: "United States", fields: ["software"], reach: ["Nobody yet"], skills: ["software"], wont_do: ["nothing"] };
+const finding = (claim, { status = "supported", question = "Signal (spending): what do owners already pay freelancers for?", temporal = "current" } = {}) => ({
+  agent: "research", question, claim, status, confidence: "medium", temporal,
   sources: status === "supported" ? [{ url: "https://example.com/jobs", title: "Jobs", retrieved_at: "2026-12-11", tier: "primary", excerpt: "posted 40 times this month", excerpt_kind: "verbatim" }] : [],
   searches: status === "supported" ? [] : ["query tried"], idempotency_key: key("rr"),
 });
-const idea = (id, title, signals, extra = {}) => ({ id, title, buyer: "independent dental practice owners in the US", offer: `${title}: a fixed-price monthly report delivered by email`, price: "$99 a month", delivery: "agents compile the report from public data and send it", signals, ...extra });
+const FIT = { kind: "software", model: "commercial", customer: "businesses", startup_cost_usd: 100, hours_per_week: 10, revenue_path: "monthly subscription", involves: [], skills_required: ["software"] };
+const idea = (id, title, signals, extra = {}) => ({ id, title, buyer: "independent dental practice owners in the US", offer: `${title}: a monthly report delivered by email`, price: "$99 a month", delivery: "agents compile it from public data and send it", signals, ...FIT, ...extra });
 const screen = (s, refs = []) => Object.fromEntries(SCREEN_CRITERIA.map((k) => [k, { score: s, refs }]));
 
-describe("discovery rules (pure)", () => {
-  test("generic ideas are flagged, specific ones are not", () => {
-    assert.match(genericFlag({ title: "AI-powered newsletter", offer: "news" }), /AI newsletter/);
-    assert.match(genericFlag({ title: "Uber for dog walking", offer: "app" }), /clone/);
-    assert.match(genericFlag({ title: "Habit app", offer: "a habit app for everyone" }), /consumer app/);
-    assert.equal(genericFlag({ title: "Insurance claim audit for dental practices", offer: "we re-check denied claims" }), null);
-  });
+// Pure findings for checkCandidates: three signal types plus incumbent checks.
+const F = (id, question, status = "supported", temporal = "current") => ({ id, question, status, temporal });
+const pureFindings = [
+  F("aaaaaaaa-0001", "Signal (spending): a"), F("aaaaaaaa-0002", "Signal (spending): b"), F("bbbbbbbb-0001", "Signal (voice): c"), F("bbbbbbbb-0002", "Signal (voice): d"),
+  F("cccccccc-0001", "Signal (forced): e"), F("cccccccc-0002", "Signal (forced): f"),
+  ...["c1", "c2", "c3", "c4", "c5"].map((c, i) => F(`dddddddd-000${i + 1}`, `Incumbent (${c}): is it offered?`)),
+];
+const inc = (i, offered = "none") => ({ ref: `dddddddd-000${i}`, offered });
+const READY = { ...PROFILE, ambition: "side_income" };
 
-  test("a signal must be a recorded finding with evidence, cited by at least 8 characters", () => {
-    const fs_ = [{ id: "aaaaaaaa-1111", status: "supported" }, { id: "bbbbbbbb-2222", status: "unknown" }, { id: "aaaaaaaa-3333", status: "supported" }];
-    assert.equal(resolveSignal("aaaaaaaa-1111", fs_).id, "aaaaaaaa-1111");
-    assert.match(resolveSignal("aaaa", fs_).error, /too short/);
-    assert.match(resolveSignal("aaaaaaaa", fs_).error, /matches 2/);
-    assert.match(resolveSignal("bbbbbbbb", fs_).error, /not evidence/);
-    assert.match(resolveSignal("cccccccc", fs_).error, /matches no research finding/);
-    assert.equal(resolveSignal("bbbbbbbb", fs_, { anyStatus: true }).id, "bbbbbbbb-2222", "a score may cite a finding of any status");
+describe("1-2. profile answers and conflicts (pure)", () => {
+  test("the recorded profile (part time, $2,000, income in 30 days, software, no audience) is a conflict, and the timeline is what to relax", () => {
+    const c = profileConflicts(PROFILE);
+    assert.deepEqual(c.map((x) => x.id), ["quick_income_no_audience_part_time"]);
+    assert.match(c[0].message, /rarely works/);
+    assert.equal(relaxFirst(c).constraint, "the 30-day income timeline");
+    assert.deepEqual(profileConflicts({ ...PROFILE, ambition: "side_income" }), [], "relaxing the timeline removes it");
+    assert.deepEqual(profileConflicts({ ...PROFILE, reach: ["Past clients or my industry"] }), [], "an audience removes it too");
   });
-
-  test("the screen totals are computed, the kept ones rank first, and at most five are kept", () => {
-    const fs_ = [{ id: "aaaaaaaa-1111", status: "supported", temporal: "current" }, { id: "dddddddd-4444", status: "supported", temporal: "historical" }];
-    const two = ["aaaaaaaa", "dddddddd"];
-    const many = Array.from({ length: 6 }, (_, i) => idea(`c${i + 1}`, `Idea number ${i + 1}`, two, { screen: screen(3), decision: "keep" }));
-    assert.match(checkCandidates({ stage: "screened", candidates: many }, fs_).errors.join(), /keep at most 5/);
-    const r = checkCandidates({ stage: "screened", candidates: [
-      idea("c1", "Low scorer", two, { screen: screen(1), decision: "keep" }),
-      idea("c2", "High scorer", two, { screen: screen(4), decision: "keep" }),
-      idea("c3", "Dropped", ["aaaaaaaa"], { screen: screen(5), decision: "cut", cut_reason: "crowded: 40 sellers" }),
-    ] }, fs_);
-    assert.deepEqual(r.errors, []);
-    assert.deepEqual(r.candidates.map((c) => [c.id, c.total, c.score, c.rank]), [["c2", 28, 80, 1], ["c1", 7, 20, 2], ["c3", 35, 100, 3]]);
-  });
-
-  test("a kept idea needs two distinct signals, one of them current", () => {
-    const fs_ = [{ id: "aaaaaaaa-1111", status: "supported", temporal: "historical" }, { id: "dddddddd-4444", status: "supported", temporal: "historical" }];
-    const one = checkCandidates({ stage: "screened", candidates: [idea("c1", "Thin", ["aaaaaaaa"], { screen: screen(3), decision: "keep" })] }, fs_);
-    assert.match(one.errors.join(), /at least two distinct signals/);
-    const stale = checkCandidates({ stage: "screened", candidates: [idea("c1", "Stale", ["aaaaaaaa", "dddddddd"], { screen: screen(3), decision: "keep" })] }, fs_);
-    assert.match(stale.errors.join(), /no current signal/);
-  });
-
-  test("the founder profile sets hard limits and moves the weights", () => {
-    const p = { commitment: "side", hours_per_week: 8, model: "commercial", budget_usd: 500, ambition: "income_soon", risk: "low", customers: ["businesses"] };
-    const c = { startup_cost_usd: 2000, hours_per_week: 20, model: "open_source", customer: "consumers", revenue_path: "sponsors" };
-    const v = profileViolations(c, p).join(" | ");
-    for (const re of [/costs \$2000.*budget is \$500/, /needs 20 hours.*has 8/, /wants a commercial business/, /no sustainability/, /sells to consumers/]) assert.match(v, re);
-    assert.deepEqual(profileViolations({ startup_cost_usd: 0, hours_per_week: 5, model: "commercial", customer: "businesses" }, p), []);
-    const side = screenWeights(p), big = screenWeights({ commitment: "full_time", ambition: "big", risk: "high" });
-    assert.ok(side.speed > big.speed && big.size > side.size && big.moat > side.moat, JSON.stringify({ side, big }));
-    const fast = { ...screen(1), speed: { score: 5 }, pays: { score: 5 } }, large = { ...screen(1), size: { score: 5 }, moat: { score: 5 } };
-    assert.ok(weightedScore(fast, side) > weightedScore(large, side), "a side hustle ranks the quick, proven idea first");
-    assert.ok(weightedScore(large, big) > weightedScore(fast, big), "a big ambition ranks the large, defensible idea first");
-  });
-
-  test("overlap is high for near-identical ideas and low for different ones", () => {
-    const a = { title: "Dental claims audit", offer: "monthly audit of denied dental insurance claims" };
-    assert.ok(overlap(a, a) === 1);
-    assert.ok(overlap(a, { title: "Etsy bookkeeping checklist", offer: "weekly checklist for Etsy sellers" }) < 0.1);
+  test("other combinations that rarely work are caught", () => {
+    assert.ok(profileConflicts({ ...READY, wont_do: ["selling"] }).some((x) => x.id === "no_selling_no_audience"));
+    assert.ok(profileConflicts({ ...READY, commitment: "side", ambition: "big" }).some((x) => x.id === "big_on_side_hours"));
+    assert.ok(profileConflicts({ ...READY, model: "open_source", ambition: "income_soon", reach: ["An online community"] }).some((x) => x.id === "quick_income_open_source"));
   });
 });
 
-describe("record_candidates and list_candidates", () => {
-  let t, company, srv, good, good2, gap;
-  before(async () => {
-    t = tmpDb("genesis-discover-"); company = path.join(t.dir, "company"); fs.mkdirSync(company);
-    srv = startServer({ stateDir: t.dir, companyDir: company, env: { GENESIS_SESSION_ID: "chat-discover" } });
-    await srv.call("begin_sprint", { agent: "atlas", name: "Discovery test", idea: "profile: a dental office manager", operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 });
-    good = (await srv.call("record_research", finding("Practices post claim-appeal jobs weekly"))).data.event_id;
-    gap = (await srv.call("record_research", finding("No count of practices found", "unknown"))).data.event_id;
-    good2 = (await srv.call("record_research", finding("A billing tool raised prices 40% this year"))).data.event_id;
-    assert.ok(good && gap, "findings recorded");
+describe("3. hard filters (pure)", () => {
+  test("business type, the won't-do list, missing skills and the budget each filter an idea, with the change that would let it fit", () => {
+    const p = { ...READY, wont_do: ["selling"] };
+    const v = (extra) => profileViolations({ ...FIT, ...extra }, p);
+    assert.equal(v({ kind: "service" })[0].constraint, "business_type"); assert.match(v({ kind: "service" })[0].text, /a service, not software/);
+    assert.equal(v({ involves: ["selling"] })[0].constraint, "wont_do:selling");
+    assert.equal(v({ skills_required: ["sales"] })[0].constraint, "skills:sales");
+    assert.match(v({ startup_cost_usd: 5000 })[0].change, /\$5,000/);
+    assert.deepEqual(v({}), []);
   });
+  test("filtered ideas stay in the list with their reasons; nothing is dropped", () => {
+    const r = checkCandidates({ stage: "generated", candidates: [idea("c1", "Fits", ["aaaaaaaa-0001"]), idea("c2", "A service", ["aaaaaaaa-0002"], { kind: "service" })] }, pureFindings, READY);
+    assert.deepEqual(r.errors, []);
+    assert.equal(r.candidates.length, 2);
+    assert.equal(r.candidates[1].status, "filtered"); assert.match(r.candidates[1].reason, /^Does not fit: it is a service, not software\./);
+  });
+});
+
+describe("4-5. incumbent check and source balance (pure)", () => {
+  const scr = (id, title, signals, s, i, extra) => idea(id, title, signals, { screen: screen(s), incumbent: inc(i), ...extra });
+  test("every passing idea needs an incumbent check, and one offered free or built in is not a finalist", () => {
+    const missing = checkCandidates({ stage: "screened", candidates: [idea("c1", "No check", ["aaaaaaaa-0001", "aaaaaaaa-0002"], { screen: screen(4) })] }, pureFindings, READY);
+    assert.match(missing.errors.join(), /no incumbent check/);
+    const wrong = checkCandidates({ stage: "screened", candidates: [idea("c1", "Wrong ref", ["aaaaaaaa-0001", "aaaaaaaa-0002"], { screen: screen(4), incumbent: { ref: "aaaaaaaa-0001", offered: "none" } })] }, pureFindings, READY);
+    assert.match(wrong.errors.join(), /not an incumbent check for c1/);
+    const r = checkCandidates({ stage: "screened", candidates: [scr("c1", "Built in already", ["aaaaaaaa-0001", "aaaaaaaa-0002"], 5, 1, { incumbent: { ...inc(1), offered: "built_in", who: "Shopify" } }), scr("c2", "Open field", ["bbbbbbbb-0001", "bbbbbbbb-0002"], 3, 2)] }, pureFindings, READY);
+    assert.deepEqual(r.finalists, ["c2"]);
+    assert.equal(r.candidates.find((c) => c.id === "c1").status, "incumbent"); assert.match(r.candidates.find((c) => c.id === "c1").reason, /already offers this built in \(Shopify\)/);
+  });
+  test("at most one finalist per signal type, and the output says when that changed the result", () => {
+    const r = checkCandidates({ stage: "screened", candidates: [
+      scr("c1", "Spending best", ["aaaaaaaa-0001", "aaaaaaaa-0002"], 5, 1), scr("c2", "Spending second", ["aaaaaaaa-0002", "aaaaaaaa-0001"], 4, 2),
+      scr("c3", "Voice idea", ["bbbbbbbb-0001", "bbbbbbbb-0002"], 2, 3), scr("c4", "Forced idea", ["cccccccc-0001", "cccccccc-0002"], 1, 4)] }, pureFindings, READY);
+    assert.deepEqual(r.finalists.sort(), ["c1", "c3", "c4"]);
+    assert.equal(r.balance.applied, true); assert.match(r.balance.note, /One finalist per signal type changed the result/);
+    assert.match(r.candidates.find((c) => c.id === "c2").reason, /one finalist per signal type/);
+  });
+  test("the cap lifts when the other signal types produced nothing that passed, and says why", () => {
+    const r = checkCandidates({ stage: "screened", candidates: [scr("c1", "Spending best", ["aaaaaaaa-0001", "aaaaaaaa-0002"], 5, 1), scr("c2", "Spending second", ["aaaaaaaa-0002", "aaaaaaaa-0001"], 4, 2)] }, pureFindings, READY);
+    assert.deepEqual(r.finalists, ["c1", "c2"]);
+    assert.match(r.balance.note, /no idea from the other signal types passed screening/);
+  });
+});
+
+describe("7. the honest ending (pure)", () => {
+  test("when nothing fits, the summary says so first, names the constraint that blocked most, and labels the closest idea", () => {
+    const list = [idea("c1", "Agency tool", ["aaaaaaaa-0001"], { startup_cost_usd: 6000 }), idea("c2", "Sales desk", ["aaaaaaaa-0002"], { startup_cost_usd: 3000, kind: "service" }), idea("c3", "Big platform", ["bbbbbbbb-0001"], { startup_cost_usd: 9000, hours_per_week: 40 })];
+    const r = checkCandidates({ stage: "generated", candidates: list }, pureFindings, READY);
+    const s = r.summary;
+    assert.equal(s.nothing_fits, true);
+    assert.match(s.message, /^Nothing fits your stated constraints\./);
+    assert.equal(s.top_blocker.key, "budget"); assert.equal(s.top_blocker.ideas_blocked, 3); assert.match(s.message, /the \$2,000 budget \(3 of 3\)/);
+    assert.equal(s.closest.title, "Agency tool"); assert.equal(s.closest.fits, false); assert.match(s.message, /Closest, but it does not fit: "Agency tool"/); assert.match(s.message, /would fit with a budget of \$6,000/);
+    assert.match(s.message, /Rerun discovery with the \$2,000 budget relaxed/);
+  });
+  test("fitSummary never reports an idea as fitting when it breaks a constraint", () => {
+    const s = fitSummary([{ status: "filtered", title: "x", filtered: [{ constraint: "hours", text: "needs 40 hours a week", change: "40 hours a week" }] }], READY, "screened");
+    assert.equal(s.fits, 0); assert.equal(s.nothing_fits, true);
+  });
+});
+
+describe("8. one scale, no ids (pure)", () => {
+  test("screen scores are out of 100, no raw totals are returned, and summaries carry no ids", () => {
+    const r = checkCandidates({ stage: "screened", candidates: [idea("c1", "Open field", ["bbbbbbbb-0001", "bbbbbbbb-0002"], { screen: screen(5), incumbent: inc(1) }), idea("c2", "Costly", ["aaaaaaaa-0001"], { startup_cost_usd: 9000 })] }, pureFindings, READY);
+    const c1 = r.candidates.find((c) => c.id === "c1");
+    assert.equal(c1.score, 100); assert.equal(c1.total, undefined);
+    for (const c of r.candidates) if (c.reason) assert.ok(!IDS.test(c.reason), c.reason);
+    assert.ok(!IDS.test(r.summary.message ?? ""), r.summary.message);
+  });
+  test("weights follow the profile, and other pure rules still hold", () => {
+    const side = screenWeights({ commitment: "side", ambition: "income_soon", risk: "low" }), big = screenWeights({ commitment: "full_time", ambition: "big", risk: "high" });
+    assert.ok(side.speed > big.speed && big.size > side.size);
+    assert.ok(weightedScore({ ...screen(1), speed: { score: 5 }, pays: { score: 5 } }, side) > weightedScore({ ...screen(1), size: { score: 5 }, moat: { score: 5 } }, side));
+    assert.match(genericFlag({ title: "AI-powered newsletter", offer: "news" }), /AI newsletter/);
+    assert.equal(genericFlag({ title: "Insurance claim audit for dental practices", offer: "we re-check denied claims" }), null);
+    assert.match(resolveSignal("aaaaaaaa", pureFindings).error, /matches 2/);
+    assert.equal(overlap({ title: "a b", offer: "dental claims audit" }, { title: "a b", offer: "dental claims audit" }), 1);
+  });
+});
+
+describe("the discovery tools", () => {
+  let t, company, srv;
+  const begin = (name) => srv.call("begin_sprint", { agent: "atlas", name, idea: "a founder profile", purpose: "discovery", operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 });
+  const profile = (extra = {}) => srv.call("record_profile", { agent: "atlas", ...PROFILE, ...extra, idempotency_key: key("rp") });
+  before(() => { t = tmpDb("genesis-discover-"); company = path.join(t.dir, "company"); fs.mkdirSync(company); srv = startServer({ stateDir: t.dir, companyDir: company, env: { GENESIS_SESSION_ID: "chat-discover", GENESIS_PNG: "off" } }); });
   after(async () => { await srv.stop(); t.cleanup(); });
 
-  test("an idea that cites no evidence is refused, and nothing is recorded", async () => {
-    const r = await srv.call("record_candidates", { agent: "atlas", stage: "generated", candidates: [idea("c1", "Claim appeals", [good]), idea("c2", "Practice census", [gap])], idempotency_key: key("rc") });
-    assert.equal(r.ok, false); assert.match(r.text, /c2 .*not evidence/);
-    const l = await srv.call("list_candidates", {});
-    assert.equal(l.data.stage, null);
+  test("1. every answer is required; 'nothing' is an answer; research waits for the profile", async () => {
+    await begin("Discovery required");
+    const early = await srv.call("record_research", finding("too early"));
+    assert.equal(early.ok, false); assert.match(early.text, /PROFILE_NOT_READY: record the founder profile/);
+    for (const k of ["country", "skills", "income_goal", "wont_do"]) {
+      const p = { ...PROFILE }; delete p[k];
+      const r = await srv.call("record_profile", { agent: "atlas", ...p, idempotency_key: key("rp") });
+      assert.equal(r.ok, false, `${k} must be required`);
+    }
+    const both = await profile({ wont_do: ["nothing", "selling"] });
+    assert.equal(both.ok, false); assert.match(both.text, /either \['nothing'\]/);
+    const ok = await profile({ ambition: "side_income" });
+    assert.equal(ok.ok, true, ok.text); assert.equal(ok.data.ready, true);
   });
 
-  test("generated ideas are recorded with resolved signals and generic flags", async () => {
-    const r = await srv.call("record_candidates", { agent: "atlas", stage: "generated", profile: "dental office manager, 5 hours a week, $0",
-      candidates: [idea("c1", "Claim appeals desk", [good.slice(0, 8)]), idea("c2", "AI-powered newsletter for dentists", [good])], idempotency_key: key("rc") });
+  test("2. the recorded profile gets a conflict warning before research starts; research waits until the founder relaxes it or continues", async () => {
+    await begin("Discovery conflict");
+    const r = await profile();
     assert.equal(r.ok, true, r.text);
-    assert.deepEqual(r.data.generic_flags.map((g) => g.id), ["c2"]);
-    const l = await srv.call("list_candidates", {});
-    assert.equal(l.data.stage, "generated"); assert.equal(l.data.profile, "dental office manager, 5 hours a week, $0");
-    assert.deepEqual(l.data.candidates[0].signals, [good], "a prefix is stored as the full event id");
+    assert.equal(r.data.ready, false);
+    assert.deepEqual(r.data.conflicts.map((c) => c.id), ["quick_income_no_audience_part_time"]);
+    assert.equal(r.data.relax_first.constraint, "the 30-day income timeline");
+    assert.match(r.data.next, /Before any research, tell the founder plainly/);
+    const blocked = await srv.call("record_research", finding("blocked by the conflict"));
+    assert.equal(blocked.ok, false); assert.match(blocked.text, /PROFILE_NOT_READY: .*quick_income_no_audience_part_time/);
+    const cont = await profile({ conflicts_acknowledged: ["quick_income_no_audience_part_time"] });
+    assert.equal(cont.data.ready, true);
+    const now = await srv.call("record_research", finding("allowed after continuing"));
+    assert.equal(now.ok, true, now.text);
   });
 
-  test("a generic idea cannot be kept without a reason; the screened list ranks and shows in venture_status", async () => {
-    const both = (c2) => [idea("c1", "Claim appeals desk", [good, good2], { screen: screen(4, [good, gap]), decision: "keep" }), idea("c2", "AI-powered newsletter for dentists", [good], { screen: screen(2), ...c2 })];
-    const refused = await srv.call("record_candidates", { agent: "atlas", stage: "screened", candidates: both({ decision: "keep" }), idempotency_key: key("rc") });
-    assert.equal(refused.ok, false); assert.match(refused.text, /generic/);
-    const r = await srv.call("record_candidates", { agent: "atlas", stage: "screened", candidates: both({ decision: "cut", cut_reason: "generic and free alternatives exist" }), idempotency_key: key("rc") });
+  test("3-4-5. filters list their reasons, the incumbent check gates the screen, and the server picks balanced finalists", async () => {
+    await begin("Discovery screen");
+    await profile({ ambition: "side_income", wont_do: ["selling"], reach: ["Past clients or my industry"] });
+    const sig = async (q, c) => (await srv.call("record_research", finding(c, { question: q }))).data.event_id;
+    const s1 = await sig("Signal (spending): repeat freelance work", "owners hire this weekly"), s2 = await sig("Signal (spending): price rises", "a tool raised its price"), v1 = await sig("Signal (voice): public asks", "owners ask for this in public"), v2 = await sig("Signal (voice): complaints", "the same complaint recurs");
+    const gen = await srv.call("record_candidates", { agent: "atlas", stage: "generated", candidates: [
+      idea("c1", "Spending best", [s1, s2]), idea("c2", "Spending second", [s2, s1]), idea("c3", "Voice idea", [v1, v2]),
+      idea("c4", "A service", [s1], { kind: "service" }), idea("c5", "Needs selling", [v1], { involves: ["selling"] }), idea("c6", "Needs sales skills", [v2], { skills_required: ["sales"] })], idempotency_key: key("rc") });
+    assert.equal(gen.ok, true, gen.text);
+    assert.deepEqual(gen.data.filtered.map((f) => f.id), ["c4", "c5", "c6"]);
+    assert.match(gen.data.filtered.find((f) => f.id === "c5").reason, /involves selling or sales outreach, which is ruled out/);
+    assert.match(gen.data.filtered.find((f) => f.id === "c6").reason, /needs sales skills/);
+    const incF = async (c) => (await srv.call("record_research", finding(`no free version of ${c}`, { question: `Incumbent (${c}): is it offered free or built in?` }))).data.event_id;
+    const i1 = await incF("c1"), i2 = await incF("c2"), i3 = await incF("c3");
+    const scr = (c, s, ref, offered = "none") => ({ screen: screen(s), incumbent: { ref, offered } });
+    const base = [idea("c1", "Spending best", [s1, s2], scr("c1", 5, i1)), idea("c2", "Spending second", [s2, s1], scr("c2", 4, i2)), idea("c3", "Voice idea", [v1, v2], scr("c3", 2, i3)),
+      idea("c4", "A service", [s1], { kind: "service" }), idea("c5", "Needs selling", [v1], { involves: ["selling"] }), idea("c6", "Needs sales skills", [v2], { skills_required: ["sales"] })];
+    const noInc = await srv.call("record_candidates", { agent: "atlas", stage: "screened", candidates: base.map((c) => c.id === "c3" ? { ...c, incumbent: undefined } : c), idempotency_key: key("rc") });
+    assert.equal(noInc.ok, false); assert.match(noInc.text, /c3 .*no incumbent check/);
+    const sc = await srv.call("record_candidates", { agent: "atlas", stage: "screened", candidates: base, idempotency_key: key("rc") });
+    assert.equal(sc.ok, true, sc.text);
+    assert.deepEqual(sc.data.finalists.sort(), ["c1", "c3"], "one spending finalist, one voice finalist");
+    assert.equal(sc.data.source_balance.applied, true);
+    for (const r of sc.data.ranking) { assert.ok(r.score === null || (r.score >= 0 && r.score <= 100)); assert.equal(r.total, undefined); }
+    const l = await srv.call("list_candidates", {});
+    assert.deepEqual(l.data.finalists.sort(), ["c1", "c3"]);
+    assert.equal(l.data.summary.nothing_fits, false);
+    assert.ok(!IDS.test(l.data.summary.message ?? ""), "the summary is plain sentences");
+  });
+
+  test("7. nothing fits: the summary says so first, and stays honest after validation", async () => {
+    await begin("Discovery nothing");
+    await profile({ ambition: "side_income" });
+    const s1 = (await srv.call("record_research", finding("expensive work", { question: "Signal (spending): big budgets" }))).data.event_id;
+    const r = await srv.call("record_candidates", { agent: "atlas", stage: "generated", candidates: [idea("c1", "Pricey platform", [s1], { startup_cost_usd: 8000 }), idea("c2", "Pricier platform", [s1], { startup_cost_usd: 12000 })], idempotency_key: key("rc") });
     assert.equal(r.ok, true, r.text);
-    assert.deepEqual(r.data.kept, ["c1"]);
-    assert.deepEqual(r.data.ranking.map((x) => [x.id, x.total, x.score]), [["c1", 28, 80], ["c2", 14, 40]]);
+    assert.equal(r.data.summary.nothing_fits, true);
+    assert.match(r.data.summary.message, /^Nothing fits your stated constraints\. The constraint that blocked the most ideas is the \$2,000 budget/);
+    assert.equal(r.data.summary.closest.title, "Pricey platform");
     const s = await srv.call("venture_status", {});
-    assert.deepEqual(s.data.discovery, { stage: "screened", candidates: 2, kept: ["c1"] });
+    assert.equal(s.data.discovery.nothing_fits, true);
   });
 
-  test("the benchmark reads the discovery run and the ideas validated from it", async () => {
+  test("6. one pipeline: validation_pipeline serves the same steps to every flow, and the critique waits for the substitution test", async () => {
     const disc = (await srv.call("venture_status", {})).data.venture;
-    await srv.call("begin_sprint", { agent: "atlas", name: "Claim appeals desk", idea: `appeals for dental practices (from ${disc} c1)`, operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 });
+    const v = await srv.call("begin_sprint", { agent: "atlas", name: "Finalist", idea: `a finalist (from ${disc} c1)`, operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 });
+    const p = await srv.call("validation_pipeline", {});
+    assert.equal(p.ok, true, p.text);
+    assert.deepEqual(p.data.steps.map((s) => s.id), ["brief", "research", "substitution", "critique", "score", "decide", "fit", "report", "card"]);
+    assert.equal(p.data.next, "brief"); assert.match(p.data.method, /^# Validation pipeline/);
+    await srv.call("record_research", finding("finalist evidence"));
+    const crit = await srv.call("record_critique", { agent: "critic", idea: "a finalist", challenges: [{ dimension: "assumption", challenge: "Unproven demand from this one finding.", severity: "minor", missing_evidence_for: "payment" }], overall_recommendation: "VALIDATE CHEAPLY", overall_rationale: "Thin evidence so far.", idempotency_key: key("crit") });
+    assert.equal(crit.ok, false); assert.match(crit.text, /PIPELINE_ORDER: record the substitution test/);
+    assert.equal(v.ok, true);
+    const skills = ["genesis", "genesis-validate", "genesis-discover"].map((k) => fs.readFileSync(`.claude/skills/${k}/SKILL.md`, "utf8"));
+    for (const sk of skills) assert.match(sk, /validation_pipeline/, "every flow runs the shared pipeline");
+    for (const sk of skills) assert.ok(!/Two launches of the `substitution` agent|## 2b\. Substitution|## 4\. Score\n/.test(sk), "no flow keeps its own copy of the pipeline's steps");
+  });
+
+  test("8. the skills and the pipeline keep ids out of the chat and use one scale", () => {
+    const pipe = fs.readFileSync("docs/methods/validation-pipeline.md", "utf8");
+    assert.match(pipe, /Every total is out of 100/); assert.match(pipe, /never in chat\s+messages/);
+    for (const k of ["genesis-validate", "genesis-discover"]) {
+      const sk = fs.readFileSync(`.claude/skills/${k}/SKILL.md`, "utf8");
+      assert.match(sk, /never in chat\s+messages/); assert.match(sk, /out of 100/); assert.ok(!/out of 25|total out of|score out of 5\b/.test(sk), k);
+    }
+  });
+
+  test("the benchmark reads discovery runs from the log", () => {
     const r = spawnSync(process.execPath, ["--no-warnings", "scripts/discover-benchmark.js", "--db", path.join(t.dir, "genesis.db"), "--json"], { encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);
     const rep = JSON.parse(r.stdout);
-    const run = rep.discovery_runs.find((d) => d.venture === disc);
-    assert.equal(run.ideas, 2); assert.equal(run.every_idea_cites_a_signal, true);
-    assert.deepEqual(run.generic, ["c2"]); assert.deepEqual(run.kept, ["c1"]);
-    assert.deepEqual(run.signals, { spending: 2 });
-    assert.deepEqual(run.validated.map((x) => [x.candidate, x.outcome]), [["c1", null]]);
-    await srv.call("use_venture", { agent: "atlas", sprint_id: disc });
+    assert.ok(rep.discovery_runs.length >= 2);
+    assert.ok(rep.discovery_runs.every((d) => d.every_idea_cites_a_signal));
+    assert.ok(rep.discovery_runs.every((d) => d.fit_violations.length === 0), "no finalist breaks its profile");
   });
 
-  test("with a founder profile, ideas must state cost, hours, model and customer, and those over the limits are refused", async () => {
-    await srv.call("begin_sprint", { agent: "atlas", name: "Discovery profile test", idea: "side-hustle profile", operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 });
-    const sig = (await srv.call("record_research", finding("Stores post theme-speed jobs weekly"))).data.event_id;
-    const p = await srv.call("record_profile", { agent: "atlas", commitment: "side", model: "commercial", budget_usd: 200, ambition: "income_soon", risk: "low", customers: ["businesses"], fields: ["e-commerce"], idempotency_key: key("rp") });
-    assert.equal(p.ok, true, p.text);
-    assert.equal(p.data.profile.hours_per_week, 8, "hours default from the commitment");
-    assert.ok(p.data.screen_weights.speed > 1);
-    const fit = { startup_cost_usd: 50, hours_per_week: 5, model: "commercial", customer: "businesses", revenue_path: "monthly fee" };
-    const bare = await srv.call("record_candidates", { agent: "atlas", stage: "generated", candidates: [idea("c1", "Theme speed audit", [sig])], idempotency_key: key("rc") });
-    assert.equal(bare.ok, false); assert.match(bare.text, /missing startup_cost_usd/);
-    const over = await srv.call("record_candidates", { agent: "atlas", stage: "generated", candidates: [idea("c1", "Theme speed audit", [sig], fit), idea("c2", "Agency platform", [sig], { ...fit, startup_cost_usd: 5000, hours_per_week: 30 })], idempotency_key: key("rc") });
-    assert.equal(over.ok, false); assert.match(over.text, /c2 .*costs \$5000.*budget is \$200/); assert.match(over.text, /needs 30 hours/);
-    const ok = await srv.call("record_candidates", { agent: "atlas", stage: "generated", candidates: [idea("c1", "Theme speed audit", [sig], fit)], idempotency_key: key("rc") });
-    assert.equal(ok.ok, true, ok.text); assert.equal(ok.data.profile_applied, true);
-    const l = await srv.call("list_candidates", {});
-    assert.equal(l.data.profile.budget_usd, 200);
-  });
-
-  test("only Atlas may record candidates", async () => {
-    const r = await srv.call("record_candidates", { agent: "strategy", stage: "generated", candidates: [idea("c1", "Claim appeals desk", [good])], idempotency_key: key("rc") }, { as: "strategy" });
-    assert.equal(r.ok, false); assert.match(r.text, /UNAUTHORIZED|not allowed|atlas/i);
+  test("only Atlas may record candidates or the profile", async () => {
+    const r = await srv.call("record_candidates", { agent: "strategy", stage: "generated", candidates: [idea("c1", "X idea", ["aaaaaaaa"])], idempotency_key: key("rc") }, { as: "strategy" });
+    assert.equal(r.ok, false);
+    const p = await srv.call("record_profile", { agent: "strategy", ...PROFILE, idempotency_key: key("rp") }, { as: "strategy" });
+    assert.equal(p.ok, false);
   });
 });

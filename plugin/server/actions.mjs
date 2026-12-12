@@ -26621,6 +26621,63 @@ var MODELS2 = ["commercial", "open_source", "either"];
 var AMBITIONS = ["income_soon", "side_income", "replace_salary", "big"];
 var RISKS = ["low", "medium", "high"];
 var CUSTOMERS = ["businesses", "consumers", "developers", "any"];
+var BUSINESS_TYPES = ["software", "service", "information", "any"];
+var SKILLS = ["software", "writing", "design", "sales", "marketing", "data", "finance", "teaching", "operations", "domain_expertise"];
+var WONT_DO = ["nothing", "selling", "calls", "physical_goods", "on_call_support", "public_content", "travel", "licensed_work"];
+var WONT_DO_LABELS = { selling: "selling or sales outreach", calls: "phone or video calls", physical_goods: "physical goods", on_call_support: "on-call support", public_content: "posting content in public", travel: "travel", licensed_work: "work that needs a licence" };
+var KIND_TYPE = { tool: "software", software: "software", service: "service", information: "information", other: "other" };
+var TYPE_LABELS = { software: "software", service: "a service", information: "an information product", other: "another kind of business" };
+var COMMITMENT_LABELS = { side: "a side hustle (a few hours a week)", part_time: "part-time hours", full_time: "full-time hours" };
+var fmt$ = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+var noAudience = (p) => !(p.reach ?? []).length || (p.reach ?? []).every((r) => /\b(nobody|no one|none|no audience|nobody yet)\b/i.test(r));
+function profileConflicts(p) {
+  const c = [];
+  const side = p.commitment === "side" || p.commitment === "part_time", none = noAudience(p);
+  const wont = new Set(p.wont_do ?? []);
+  if (p.ambition === "income_soon" && none && side)
+    c.push({
+      id: "quick_income_no_audience_part_time",
+      message: `Income within 30 days, with no audience and ${COMMITMENT_LABELS[p.commitment]}, rarely works: without people who already know you, a first sale usually takes longer than a month to earn.`,
+      relax: { constraint: "the 30-day income timeline", field: "ambition", suggestion: "aim for steady side income over three to six months" }
+    });
+  if (p.ambition === "income_soon" && p.model === "open_source")
+    c.push({
+      id: "quick_income_open_source",
+      message: "Income within 30 days from an open-source project rarely works: users come first, and sponsors or paid tiers follow months later.",
+      relax: { constraint: "the 30-day income timeline", field: "ambition", suggestion: "aim for steady side income, or allow a commercial business" }
+    });
+  if (p.ambition === "big" && p.commitment === "side")
+    c.push({
+      id: "big_on_side_hours",
+      message: "Something that could get big, on a few hours a week, rarely works: growth needs time you won't have.",
+      relax: { constraint: "the hours you can give", field: "commitment", suggestion: "commit part-time hours or more" }
+    });
+  if (p.ambition === "replace_salary" && p.commitment === "side")
+    c.push({
+      id: "salary_on_side_hours",
+      message: "Replacing a salary on a few hours a week rarely works.",
+      relax: { constraint: "the hours you can give", field: "commitment", suggestion: "commit part-time hours or more" }
+    });
+  if (wont.has("selling") && none)
+    c.push({
+      id: "no_selling_no_audience",
+      message: "Ruling out selling, with no audience, leaves no way to reach buyers.",
+      relax: { constraint: "not selling", field: "wont_do", suggestion: "allow some selling, such as personal emails to named buyers" }
+    });
+  if (p.ambition === "big" && p.risk === "low" && (p.budget_usd ?? 0) < 500)
+    c.push({
+      id: "big_low_risk_no_budget",
+      message: "Something that could get big, at low risk and with under $500, rarely works: bigger ideas need some money at risk before they pay.",
+      relax: { constraint: "the budget", field: "budget_usd", suggestion: "allow a budget of at least $500" }
+    });
+  return c;
+}
+function relaxFirst(conflicts) {
+  const n = /* @__PURE__ */ new Map();
+  for (const c of conflicts) n.set(c.relax.constraint, (n.get(c.relax.constraint) ?? 0) + 1);
+  const best = [...n.entries()].sort((a, b) => b[1] - a[1])[0];
+  return best ? conflicts.find((c) => c.relax.constraint === best[0]).relax : null;
+}
 function screenWeights(p = {}) {
   const w = Object.fromEntries(SCREEN_CRITERIA.map((k) => [k, 1]));
   const bump = (k, f) => {
@@ -26658,7 +26715,7 @@ function screenWeights(p = {}) {
   if (p.risk === "high") {
     bump("size", 1.25);
   }
-  if ((p.reach ?? []).some((r) => /client|industry|network|community|audience/i.test(r))) bump("reachable", 1.25);
+  if (!noAudience(p) && (p.reach ?? []).some((r) => /client|industry|network|community|audience/i.test(r))) bump("reachable", 1.25);
   return w;
 }
 var weightedScore = (screen, w) => {
@@ -26668,15 +26725,23 @@ var weightedScore = (screen, w) => {
 function profileViolations(c, p) {
   if (!p) return [];
   const v = [];
+  const add = (constraint, text2, change) => v.push({ constraint, text: text2, change });
   const hours = p.hours_per_week ?? COMMITMENTS[p.commitment] ?? null;
-  if (p.budget_usd !== void 0 && c.startup_cost_usd > p.budget_usd) v.push(`costs $${c.startup_cost_usd} to start; the budget is $${p.budget_usd}`);
-  if (hours !== null && c.hours_per_week > hours) v.push(`needs ${c.hours_per_week} hours a week; the founder has ${hours}`);
-  if (p.model && p.model !== "either" && c.model !== p.model) v.push(`is ${c.model === "open_source" ? "open source" : "a commercial business"}; the founder wants ${p.model === "open_source" ? "open source" : "a commercial business"}`);
-  if (c.model === "open_source" && !(c.sustainability && c.sustainability.length >= 20)) v.push("is open source with no sustainability (how it pays its maintainers: sponsors, paid support, a hosted tier, dual licensing)");
+  if (p.budget_usd !== void 0 && c.startup_cost_usd > p.budget_usd) add("budget", `costs ${fmt$(c.startup_cost_usd)} to start, over the ${fmt$(p.budget_usd)} budget`, `a budget of ${fmt$(c.startup_cost_usd)}`);
+  if (hours !== null && c.hours_per_week > hours) add("hours", `needs ${c.hours_per_week} hours a week, more than the ${hours} available`, `${c.hours_per_week} hours a week`);
+  if (p.model && p.model !== "either" && c.model && c.model !== p.model) add("model", `is ${c.model === "open_source" ? "open source" : "a commercial business"}, not ${p.model === "open_source" ? "open source" : "a commercial business"}`, `allowing ${c.model === "open_source" ? "open source" : "a commercial business"}`);
+  if (c.model === "open_source" && !(c.sustainability && c.sustainability.length >= 20)) add("sustainability", "is open source with no way to pay its maintainers", "a sponsor, support or hosted-tier plan");
   const wanted = p.customers ?? ["any"];
-  if (!wanted.includes("any") && c.customer && !wanted.includes(c.customer)) v.push(`sells to ${c.customer}; the founder wants ${wanted.join(" or ")}`);
+  if (!wanted.includes("any") && c.customer && !wanted.includes(c.customer)) add("customer", `sells to ${c.customer}, not ${wanted.join(" or ")}`, `allowing ${c.customer} as customers`);
+  const types = p.business_types ?? ["any"], type = KIND_TYPE[c.kind] ?? "other";
+  if (!types.includes("any") && c.kind && !types.includes(type)) add("business_type", `is ${TYPE_LABELS[type]}, not ${types.map((t) => TYPE_LABELS[t]).join(" or ")}`, `allowing ${TYPE_LABELS[type]}`);
+  const wont = new Set((p.wont_do ?? []).filter((x) => x !== "nothing"));
+  for (const x of c.involves ?? []) if (wont.has(x)) add(`wont_do:${x}`, `involves ${WONT_DO_LABELS[x] ?? x}, which is ruled out`, `allowing ${WONT_DO_LABELS[x] ?? x}`);
+  const have = new Set(p.skills ?? []);
+  for (const k of c.skills_required ?? []) if (!have.has(k)) add(`skills:${k}`, `needs ${k.replace(/_/g, " ")} skills, which are not in the profile`, `${k.replace(/_/g, " ")} skills, learned or brought in through a partner`);
   return v;
 }
+var CONSTRAINT_LABEL = (k, p) => k === "budget" ? `the ${fmt$(p.budget_usd)} budget` : k === "hours" ? `the ${p.hours_per_week ?? COMMITMENTS[p.commitment]} hours a week` : k === "model" ? `the choice of ${p.model === "open_source" ? "open source" : "a commercial business"}` : k === "customer" ? `selling only to ${(p.customers ?? []).join(" or ")}` : k === "business_type" ? `${(p.business_types ?? []).map((t) => TYPE_LABELS[t]).join(" or ")} only` : k === "sustainability" ? "a way to pay open-source maintainers" : k.startsWith("wont_do:") ? `not ${WONT_DO_LABELS[k.slice(8)] ?? k.slice(8)}` : k.startsWith("skills:") ? `the skills you have (no ${k.slice(7).replace(/_/g, " ")})` : k;
 var genericFlag = (c) => {
   const text2 = `${c.title ?? ""} ${c.offer ?? ""}`;
   for (const [re, label] of GENERIC_PATTERNS) if (re.test(text2)) return label;
@@ -26693,10 +26758,15 @@ function resolveSignal(ref, findings, { anyStatus = false } = {}) {
   return { id: f.id };
 }
 var norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+var signalType = (finding) => (/^\s*signal\s*\((spending|forced|voice)\)/i.exec(finding?.question ?? "")?.[1] ?? "other").toLowerCase();
+var TYPE_WORDS = { spending: "spending", forced: "forced-demand", voice: "buyer-voice", other: "other" };
+var MAX_FINALISTS = 3;
+var REQUIRED_WITH_PROFILE = ["startup_cost_usd", "hours_per_week", "model", "customer", "revenue_path", "kind", "involves", "skills_required"];
 function checkCandidates({ stage, candidates }, findings, profile = null) {
   const weights = screenWeights(profile ?? {});
   const errors = [];
   const seen = /* @__PURE__ */ new Map();
+  const byId = new Map(findings.map((f) => [f.id, f]));
   const out = candidates.map((c) => {
     const where = `${c.id} ("${c.title}")`;
     const key = norm(c.title);
@@ -26709,12 +26779,19 @@ function checkCandidates({ stage, candidates }, findings, profile = null) {
       else if (!signals.includes(r.id)) signals.push(r.id);
     }
     const generic = genericFlag(c);
-    const row2 = { ...c, signals, generic };
+    const row2 = { ...c, signals, generic, signal_type: signalType(byId.get(signals[0])) };
+    delete row2.decision;
+    delete row2.total;
     if (profile) {
-      for (const k of ["startup_cost_usd", "hours_per_week", "model", "customer", "revenue_path"]) if (c[k] === void 0 || c[k] === null || c[k] === "") errors.push(`${where} is missing ${k}, which the founder profile needs`);
-      for (const v of profileViolations(c, profile)) errors.push(`${where} ${v}`);
+      for (const k of REQUIRED_WITH_PROFILE) if (c[k] === void 0 || c[k] === null || c[k] === "") errors.push(`${where} is missing ${k}, which the founder profile needs`);
+      const v = profileViolations(c, profile);
+      if (v.length) {
+        row2.status = "filtered";
+        row2.filtered = v;
+        row2.reason = `Does not fit: it ${v.map((x) => x.text).join("; it ")}.`;
+      }
     }
-    if (stage === "screened") {
+    if (stage === "screened" && row2.status !== "filtered") {
       if (!c.screen) {
         errors.push(`${where} has no screen scores`);
         return row2;
@@ -26730,30 +26807,84 @@ function checkCandidates({ stage, candidates }, findings, profile = null) {
           if (r.error) errors.push(`${where} ${k}: ${r.error}`);
         }
       }
-      row2.total = SCREEN_CRITERIA.reduce((t, k) => t + (c.screen[k]?.score ?? 0), 0);
       row2.score = weightedScore(c.screen, weights);
-      if (c.decision === "keep") {
-        if (signals.length < 2) errors.push(`${where} is kept on ${signals.length} signal; a kept idea needs at least two distinct signals`);
-        const current = signals.some((id) => findings.find((f) => f.id === id)?.temporal === "current");
-        if (signals.length && !current) errors.push(`${where} is kept with no current signal; at least one must hold today`);
+      if (!c.incumbent) errors.push(`${where} has no incumbent check; record one finding per idea ("Incumbent (${c.id}): ...") and pass its id with what was found`);
+      else {
+        const r = resolveSignal(c.incumbent.ref, findings, { anyStatus: true });
+        if (r.error) errors.push(`${where} incumbent: ${r.error}`);
+        else if (!new RegExp(`^\\s*incumbent\\s*\\(${c.id}\\)`, "i").test(byId.get(r.id)?.question ?? "")) errors.push(`${where} incumbent: the finding cited is not an incumbent check for ${c.id} (its question must start "Incumbent (${c.id}):")`);
+        else row2.incumbent = { ...c.incumbent, ref: r.id };
       }
-      if (c.decision === "keep" && generic && !(c.generic_reason && c.generic_reason.length >= 20))
-        errors.push(`${where} is flagged as generic (${generic}); cut it, or keep it with generic_reason saying which signals make this version specific`);
-      if (!c.decision) errors.push(`${where} needs decision "keep" or "cut"`);
-      if (c.decision === "cut" && !c.cut_reason) errors.push(`${where} is cut without a cut_reason`);
+      if (row2.incumbent && ["free", "built_in"].includes(row2.incumbent.offered)) {
+        row2.status = "incumbent";
+        row2.reason = `An incumbent or the platform owner already offers this ${row2.incumbent.offered === "free" ? "free" : "built in"}${row2.incumbent.who ? ` (${row2.incumbent.who})` : ""}.`;
+      } else if (c.critic_fatal) {
+        row2.status = "fatal";
+        row2.reason = `The critic found a fatal problem: ${c.critic_reason ?? "see the critique"}.`;
+        if (!c.critic_reason) errors.push(`${where} is marked critic_fatal without critic_reason`);
+      } else if (generic && !(c.generic_reason && c.generic_reason.length >= 20)) {
+        row2.status = "generic";
+        row2.reason = `It is a generic idea (${generic}) with nothing specific to this founder.`;
+      } else if (signals.length < 2 || !signals.some((id) => byId.get(id)?.temporal === "current")) {
+        row2.status = "thin";
+        row2.reason = signals.length < 2 ? "It rests on a single signal; a finalist needs two." : "None of its signals holds today.";
+      } else row2.status = "eligible";
     }
     return row2;
   });
-  if (stage === "screened") {
-    const kept = out.filter((c) => c.decision === "keep");
-    if (kept.length === 0) errors.push("a screened list must keep at least one candidate");
-    if (kept.length > 5) errors.push(`${kept.length} candidates are kept; keep at most 5`);
-    out.sort((a, b) => (b.decision === "keep") - (a.decision === "keep") || (b.score ?? 0) - (a.score ?? 0));
+  let finalists = [], balance = null;
+  if (stage === "screened" && !errors.length) {
+    const eligible = out.filter((c) => c.status === "eligible").sort((a, b) => b.score - a.score);
+    const naive = eligible.slice(0, MAX_FINALISTS);
+    const taken = /* @__PURE__ */ new Set();
+    for (const c of eligible) if (finalists.length < MAX_FINALISTS && !taken.has(c.signal_type)) {
+      finalists.push(c);
+      taken.add(c.signal_type);
+    }
+    if (new Set(eligible.map((c) => c.signal_type)).size === 1) {
+      for (const c of eligible) if (finalists.length < MAX_FINALISTS && !finalists.includes(c)) finalists.push(c);
+    }
+    const dropped = naive.filter((c) => !finalists.includes(c)), added = finalists.filter((c) => !naive.includes(c));
+    const q = (xs) => xs.map((c) => `"${c.title}"`).join(" and ");
+    if (dropped.length) balance = { applied: true, note: `One finalist per signal type changed the result: ${q(dropped)} scored high enough to be ${dropped.length === 1 ? "a finalist" : "finalists"} but came from the same signal type as a higher-scoring finalist${added.length ? `, so ${q(added)} took the place` : ""}.` };
+    else if (finalists.filter((c) => c.signal_type === finalists[0]?.signal_type).length > 1) balance = { applied: false, note: `More than one finalist comes from ${TYPE_WORDS[finalists[0].signal_type]} signals because no idea from the other signal types passed screening.` };
+    for (const c of out) {
+      if (finalists.includes(c)) {
+        c.status = "finalist";
+        c.decision = "keep";
+        c.reason = null;
+      } else {
+        c.decision = "cut";
+        if (c.status === "eligible") c.reason = dropped.includes(c) ? `Another ${TYPE_WORDS[c.signal_type]}-signal idea is already a finalist; one finalist per signal type.` : "It scored below the finalists.";
+      }
+    }
+    out.sort((a, b) => (b.status === "finalist") - (a.status === "finalist") || (b.score ?? -1) - (a.score ?? -1));
     out.forEach((c, i) => {
       c.rank = i + 1;
     });
   }
-  return { errors, candidates: out, weights };
+  return { errors, candidates: out, weights, finalists: finalists.map((c) => c.id), balance, summary: profile ? fitSummary(out, profile, stage) : null };
+}
+function fitSummary(list, profile, stage) {
+  const filtered = list.filter((c) => c.status === "filtered");
+  const fits = stage === "screened" ? list.filter((c) => c.status === "finalist") : list.filter((c) => c.status !== "filtered");
+  const tally = /* @__PURE__ */ new Map();
+  for (const c of filtered) for (const k of new Set(c.filtered.map((v) => v.constraint))) tally.set(k, (tally.get(k) ?? 0) + 1);
+  const ranked = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+  const top = ranked[0] ? { constraint: CONSTRAINT_LABEL(ranked[0][0], profile), key: ranked[0][0], ideas_blocked: ranked[0][1] } : null;
+  const closestRow = [...filtered].sort((a, b) => a.filtered.length - b.filtered.length || (a.startup_cost_usd ?? 0) - (b.startup_cost_usd ?? 0))[0] ?? null;
+  const closest = closestRow ? { title: closestRow.title, fits: false, breaks: closestRow.filtered.map((v) => v.text), change: closestRow.filtered.map((v) => v.change) } : null;
+  const incumbents = list.filter((c) => c.status === "incumbent").length;
+  const nothing = fits.length === 0;
+  const lines = [];
+  if (nothing) {
+    lines.push("Nothing fits your stated constraints.");
+    if (top) lines.push(`The constraint that blocked the most ideas is ${top.constraint} (${top.ideas_blocked} of ${list.length}).`);
+    if (incumbents) lines.push(`${incumbents} more ${incumbents === 1 ? "idea is" : "ideas are"} already offered free or built in by an incumbent.`);
+    if (closest) lines.push(`Closest, but it does not fit: "${closest.title}". It ${closest.breaks.join("; it ")}. It would fit with ${closest.change.join(" and ")}.`);
+    lines.push(top ? `Rerun discovery with ${top.constraint} relaxed, or narrow it to one field you know best.` : "Rerun discovery narrowed to one field you know best.");
+  } else if (top) lines.push(`${fits.length} ${fits.length === 1 ? "idea fits" : "ideas fit"}. ${filtered.length} did not fit your constraints; most were blocked by ${top.constraint}.`);
+  return { nothing_fits: nothing, fits: fits.length, filtered: filtered.length, incumbent_offered: incumbents, top_blocker: top, blockers: ranked.map(([k, n]) => ({ constraint: CONSTRAINT_LABEL(k, profile), ideas_blocked: n })), closest, message: lines.join(" ") };
 }
 
 // mcp/verdict-card.js
@@ -26806,14 +26937,14 @@ var money = (s) => {
   return Number(m[1].replace(/,/g, "")) * (m[2] ? 1e3 : 1);
 };
 var period = (s) => /\b(a|per|each|\/)\s?(month|mo)\b|monthly|\/mo\b/i.test(s) ? "month" : /\b(a|per|each|\/)\s?(year|yr)\b|annual|yearly|\/yr\b/i.test(s) ? "year" : "once";
-var fmt$ = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+var fmt$2 = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
 function goalMath(incomeGoal, price) {
   const g = money(incomeGoal), p = money(price);
   if (!g || !p || period(incomeGoal) !== "month") return null;
   const per = period(price);
-  if (per === "month") return `${Math.ceil(g / p)} customers at ${fmt$(p)}/mo reach your ${fmt$(g)}/mo goal`;
-  if (per === "year") return `${Math.ceil(g / (p / 12))} customers at ${fmt$(p)}/yr reach your ${fmt$(g)}/mo goal`;
-  return `${Math.ceil(g / p)} sales a month at ${fmt$(p)} reach your ${fmt$(g)}/mo goal`;
+  if (per === "month") return `${Math.ceil(g / p)} customers at ${fmt$2(p)}/mo reach your ${fmt$2(g)}/mo goal`;
+  if (per === "year") return `${Math.ceil(g / (p / 12))} customers at ${fmt$2(p)}/yr reach your ${fmt$2(g)}/mo goal`;
+  return `${Math.ceil(g / p)} sales a month at ${fmt$2(p)} reach your ${fmt$2(g)}/mo goal`;
 }
 var localYmd = (iso) => {
   const d = new Date(iso);
@@ -27467,9 +27598,10 @@ server.registerTool("begin_sprint", {
     resume: external_exports.boolean().optional(),
     run_mode: external_exports.enum(["simulated", "test", "live"]).optional().describe("What the founder chose after `readiness`: simulated (default), test or live. Kept when resuming unless given."),
     operating_mode: external_exports.enum(["build", "validate"]).optional().describe("build (default for a new venture): the decision shapes the offer and the agents build and sell it; validate: the evidence-first flow."),
-    spend_cap_usd: external_exports.number().nonnegative().max(1e5).optional().describe("Most this venture may spend, in USD; default 150. Raising it later needs configure_venture, which asks the founder.")
+    spend_cap_usd: external_exports.number().nonnegative().max(1e5).optional().describe("Most this venture may spend, in USD; default 150. Raising it later needs configure_venture, which asks the founder."),
+    purpose: external_exports.enum(["discovery"]).optional().describe("discovery: a /genesis:discover run. Research then waits until the founder profile is recorded and any conflict in it is resolved.")
   }
-}, async ({ agent, name, idea, resume, run_mode, operating_mode, spend_cap_usd }) => {
+}, async ({ agent, name, idea, resume, run_mode, operating_mode, spend_cap_usd, purpose }) => {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) || "venture";
   const t = today(), base = `sprint-${t}-${slug}`, known = new Set(store.sprintIds());
   const mine = sprint(), mineIsThis = mine && (mine === base || new RegExp(`^${base}-\\d+$`).test(mine));
@@ -27486,6 +27618,7 @@ server.registerTool("begin_sprint", {
   if (run_mode || !resumed) store.setMeta(`sprint_mode:${id}`, run_mode ?? "simulated");
   if (operating_mode || !resumed) store.setMeta(`sprint_op:${id}`, operating_mode ?? "build");
   if (spend_cap_usd !== void 0 || !resumed) store.setMeta(`sprint_cap:${id}`, spend_cap_usd ?? DEFAULT_SPEND_CAP);
+  if (purpose) store.setMeta(`sprint_purpose:${id}`, purpose);
   const mode = runModeOf(id);
   const dir = ensureVentureDir(id);
   store.append({ kind: "system", sprint_id: id, claimed_agent: agent ?? null, payload: { message: resumed ? "sprint resumed" : "sprint started", name, idea: idea ?? null, today: t, run_mode: mode, operating_mode: opModeOf(id), spend_cap_usd: spendCapOf(id), modes: MODES2, session_id: SESSION_ID, company_dir: shownDir(dir) } });
@@ -27613,7 +27746,7 @@ server.registerTool("venture_status", {
     })(),
     discovery: (() => {
       const c = done("record_candidates").at(-1)?.payload?.result;
-      return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [] } : null;
+      return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [], finalists: c.finalists ?? c.kept ?? [], nothing_fits: c.summary?.nothing_fits ?? null } : null;
     })(),
     validation_report: fs10.existsSync(path7.join(ventureDir(id), "validation-report.md")) ? shownDir(path7.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
@@ -27654,64 +27787,96 @@ var CANDIDATE = external_exports.object({
   offer: external_exports.string().min(10).max(500).describe("what they get"),
   price: external_exports.string().min(1).max(120),
   delivery: external_exports.string().min(10).max(300).describe("how the agents produce and deliver it"),
-  kind: external_exports.enum(["service", "information", "tool", "other"]).optional(),
+  kind: external_exports.enum(["software", "service", "information", "tool", "other"]).optional().describe("software (tool is the same), service, information or other"),
   model: external_exports.enum(["commercial", "open_source"]).optional(),
   customer: external_exports.enum(["businesses", "consumers", "developers"]).optional(),
   startup_cost_usd: external_exports.number().nonnegative().max(1e7).optional().describe("money needed before the first payment or release"),
   hours_per_week: external_exports.number().nonnegative().max(100).optional().describe("founder hours a week to run it once it is going"),
   revenue_path: external_exports.string().max(300).optional().describe("how it makes money, or for open source how it sustains itself"),
   sustainability: external_exports.string().max(300).optional().describe("open source only: how it pays its maintainers"),
+  involves: external_exports.array(external_exports.enum(WONT_DO.filter((x) => x !== "nothing"))).max(8).optional().describe("what running it involves, from the same list as the founder's won't-do list; [] for none"),
+  skills_required: external_exports.array(external_exports.enum(SKILLS)).max(8).optional().describe("skills the founder must bring (not what the agents do); [] for none"),
   signals: external_exports.array(external_exports.string().min(8).max(64)).min(1).max(10).describe("event ids (or 8+ character prefixes) of the research findings this idea answers"),
   screen: external_exports.object(Object.fromEntries(SCREEN_CRITERIA.map((k) => [k, SCORE]))).optional(),
-  sellers_found: external_exports.number().int().min(0).max(1e3).optional().describe("how many existing sellers the crowdedness check found"),
-  decision: external_exports.enum(["keep", "cut"]).optional(),
-  cut_reason: external_exports.string().max(300).optional(),
-  generic_reason: external_exports.string().max(300).optional()
+  incumbent: external_exports.object({ ref: external_exports.string().min(8).max(64).describe("the 'Incumbent (c<n>): ...' finding"), offered: external_exports.enum(["free", "built_in", "paid", "none", "unknown"]), who: external_exports.string().max(120).optional() }).optional().describe("screened stage: does the platform owner or an incumbent already offer this free or built in?"),
+  sellers_found: external_exports.number().int().min(0).max(1e3).optional().describe("how many existing sellers the incumbent lookup found"),
+  critic_fatal: external_exports.boolean().optional(),
+  critic_reason: external_exports.string().max(300).optional(),
+  generic_reason: external_exports.string().max(300).optional(),
+  decision: external_exports.enum(["keep", "cut"]).optional().describe("ignored: the server picks the finalists"),
+  cut_reason: external_exports.string().max(300).optional()
 });
+var PROFILE_READY = (p) => Boolean(p) && (p.conflicts ?? []).every((c) => (p.conflicts_acknowledged ?? []).includes(c.id));
 server.registerTool("record_profile", {
-  description: "Atlas only. Record the founder profile for a discovery venture: commitment, model (commercial or open source), money to invest, income goal, risk, customer type, country, fields, reach, skills and what they won't do. record_candidates then refuses ideas that break its limits (budget, hours, model, customer type) and weights the screen by it. Records only.",
+  description: "Atlas only. Record the founder profile for a discovery venture. Every field the founder answers is required, including country, skills, an income target and what they won't do (['nothing'] is an answer; silence is not). The server checks the profile for combinations that rarely work together and returns them with the constraint that would help most to relax; research stays blocked until the founder relaxes it (record the profile again) or chooses to continue (record it again with conflicts_acknowledged). record_candidates then filters ideas by the profile and weights the screen by it. Records only.",
   inputSchema: {
     agent: AGENT,
     commitment: external_exports.enum(Object.keys(COMMITMENTS)),
     hours_per_week: external_exports.number().positive().max(100).optional().describe("defaults by commitment: side 8, part_time 20, full_time 40"),
     model: external_exports.enum(MODELS2),
+    business_types: external_exports.array(external_exports.enum(BUSINESS_TYPES)).min(1).max(4).default(["any"]).describe("the kinds of business the founder wants, e.g. ['software'] for software only"),
     budget_usd: external_exports.number().nonnegative().max(1e7).describe("money the founder will put in before the first payment"),
     ambition: external_exports.enum(AMBITIONS),
-    income_goal: external_exports.string().max(200).optional().describe("e.g. $2,000 a month within 6 months"),
+    income_goal: external_exports.string().min(2).max(200).describe("the founder's income target, e.g. '$2,000 a month within 6 months', or 'no target'"),
     risk: external_exports.enum(RISKS),
     customers: external_exports.array(external_exports.enum(CUSTOMERS)).min(1).max(4),
-    country: external_exports.string().max(80).optional(),
+    country: external_exports.string().min(2).max(80),
     fields: external_exports.array(external_exports.string().min(2).max(80)).min(1).max(8),
-    reach: external_exports.array(external_exports.string().min(2).max(120)).max(8).default([]),
-    skills: external_exports.string().max(500).optional(),
-    wont_do: external_exports.array(external_exports.string().min(2).max(120)).max(10).default([]),
+    reach: external_exports.array(external_exports.string().min(2).max(120)).min(1).max(8).describe("who they can reach; ['Nobody yet'] when no one"),
+    skills: external_exports.array(external_exports.enum(SKILLS)).min(1).max(10),
+    skills_note: external_exports.string().max(500).optional(),
+    wont_do: external_exports.array(external_exports.enum(WONT_DO)).min(1).max(8).describe("['nothing'] when nothing is ruled out"),
+    wont_do_note: external_exports.string().max(500).optional().describe("anything else ruled out, in the founder's words"),
+    conflicts_acknowledged: external_exports.array(external_exports.string().max(60)).max(10).default([]).describe("ids of conflicts the founder chose to continue with anyway"),
     idempotency_key: KEY_REQUIRED
   }
 }, async (args) => act({ name: "record_profile", args, execute: () => {
   const id = sprint();
   if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  if (args.wont_do.includes("nothing") && args.wont_do.length > 1) throw new Error("INVALID profile: wont_do is either ['nothing'] or a list of things ruled out, not both");
   const { agent, idempotency_key, ...profile } = args;
   profile.hours_per_week = profile.hours_per_week ?? COMMITMENTS[profile.commitment];
+  profile.conflicts = profileConflicts(profile);
+  profile.conflicts_acknowledged = profile.conflicts_acknowledged.filter((c) => profile.conflicts.some((x) => x.id === c));
+  const ready = PROFILE_READY(profile);
   store.setMeta(`sprint_profile:${id}`, JSON.stringify(profile));
-  return { result: { recorded: true, profile, screen_weights: screenWeights(profile) }, request_echo: { profile } };
+  const open = profile.conflicts.filter((c) => !profile.conflicts_acknowledged.includes(c.id));
+  const relax = relaxFirst(open);
+  return {
+    result: {
+      recorded: true,
+      ready,
+      profile,
+      screen_weights: screenWeights(profile),
+      conflicts: open,
+      relax_first: relax,
+      next: ready ? "Research may start." : `Before any research, tell the founder plainly: ${open.map((c) => c.message).join(" ")} The constraint that would help most to relax is ${relax.constraint} (${relax.suggestion}). Ask whether to relax it (then record the profile again with it changed) or to continue anyway (then record it again with conflicts_acknowledged: [${open.map((c) => `"${c.id}"`).join(", ")}]).`
+    },
+    request_echo: { profile }
+  };
 } }));
 server.registerTool("record_candidates", {
-  description: "Atlas only. Record the discovery list of candidate ideas for this venture: stage 'generated' (the ideas, each citing the signals it answers) or 'screened' (each with five 0-5 scores: pays, fit, deliverable, reachable, speed; the crowdedness count; and keep or cut, at most 5 kept). Refuses any idea that cites no recorded supported or contradicted finding of this venture, repeated ideas, and keeping an idea flagged as generic without a reason. Records only.",
+  description: "Atlas only. Record the discovery ideas for this venture. Stage 'generated': each idea cites the signals it answers and states its cost, hours, model, customer, kind, what it involves and the skills it needs; ideas that break the founder profile are FILTERED with their reasons (listed, never researched). Stage 'screened': every idea that passed the filters needs its seven 0-5 scores and its incumbent check (a recorded 'Incumbent (c<n>)' finding and whether the platform owner or an incumbent offers it free, built in, paid or not at all). The server then picks up to three finalists: highest score first, one per signal type unless the other types have nothing that passed; never an idea an incumbent offers free or built in. It returns the reason for every idea that is not a finalist, and an honest summary that says 'nothing fits' first when nothing does. Records only.",
   inputSchema: { agent: AGENT, stage: external_exports.enum(["generated", "screened"]), profile: external_exports.string().max(1e3).optional(), candidates: external_exports.array(CANDIDATE).min(1).max(20), idempotency_key: KEY_REQUIRED }
 }, async (args) => act({ name: "record_candidates", args, execute: () => {
   const id = sprint();
   if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
   const profile = profileOf(id);
-  const { errors, candidates, weights } = checkCandidates(args, findingsOf(id), profile);
+  if (store.getMeta(`sprint_purpose:${id}`) === "discovery" && !PROFILE_READY(profile)) throw new Error("PROFILE_NOT_READY: record the founder profile, and resolve any conflict it reports, before recording ideas");
+  const { errors, candidates, weights, finalists, balance, summary: summary2 } = checkCandidates(args, findingsOf(id), profile);
   if (errors.length) throw new Error(`INVALID candidates (nothing recorded): ${errors.slice(0, 12).join("; ")}${errors.length > 12 ? `; and ${errors.length - 12} more` : ""}`);
   const generic = candidates.filter((c) => c.generic).map((c) => ({ id: c.id, generic: c.generic }));
   return {
     result: {
       stage: args.stage,
       count: candidates.length,
-      kept: candidates.filter((c) => c.decision === "keep").map((c) => c.id),
+      finalists,
+      kept: finalists,
+      filtered: candidates.filter((c) => c.status === "filtered").map((c) => ({ id: c.id, title: c.title, reason: c.reason })),
       generic_flags: generic,
-      ranking: args.stage === "screened" ? candidates.map((c) => ({ rank: c.rank, id: c.id, title: c.title, score: c.score, total: c.total, decision: c.decision })) : void 0,
+      source_balance: balance,
+      summary: summary2,
+      ranking: args.stage === "screened" ? candidates.map((c) => ({ rank: c.rank, id: c.id, title: c.title, score: c.score ?? null, status: c.status, reason: c.reason ?? null })) : void 0,
       screen_weights: weights,
       profile_applied: Boolean(profile),
       candidates
@@ -27719,15 +27884,46 @@ server.registerTool("record_candidates", {
     request_echo: { stage: args.stage, profile: args.profile ?? null }
   };
 } }));
+var validatedFrom = (sid) => store.sprintIds().filter((v) => v !== sid).map((v) => {
+  const ev = store.events({ sprintId: v, limit: 1e5 }).filter((e) => e.sprint_id === v);
+  const idea = ev.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload?.idea ?? "";
+  const m = new RegExp(`\\(from ${sid.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} (c\\d+)\\)\\s*$`).exec(idea);
+  if (!m) return null;
+  const d = ev.filter((e) => e.kind === "action" && e.action === "record_decision" && e.lifecycle === "succeeded").at(-1);
+  return { venture: v, candidate: m[1], outcome: d ? d.payload?.result?.outcome ?? d.payload?.request_echo?.outcome ?? null : null };
+}).filter(Boolean);
 server.registerTool("list_candidates", {
-  description: "Read-only. The latest discovery candidate list of this venture (or a given venture id): stage, each idea with its resolved signals, generic flag and, once screened, scores, total, rank and keep or cut.",
+  description: "Read-only. The latest discovery ideas of this venture (or a given venture id): the founder profile, each idea with its signals, status (finalist, filtered, incumbent, fatal, generic, thin or cut) and plain reason, scores out of 100, the source-balance note, the ideas validated from it with their verdicts, and the honest summary: whether anything fits (after validation too), the constraint that blocked the most ideas, and the closest idea labelled as not fitting.",
   inputSchema: { sprint_id: external_exports.string().optional() }
 }, async ({ sprint_id }) => {
   const sid = sprint_id ?? sprint();
   const e = sid ? latestCandidates(sid) : null;
   if (!e) return text({ sprint_id: sid ?? null, stage: null, profile: sid ? profileOf(sid) : null, candidates: [], note: "no candidates recorded for this venture" });
   const r = e.payload?.result ?? {};
-  return text({ sprint_id: sid, stage: r.stage, recorded_at: e.ts, profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null, screen_weights: r.screen_weights ?? null, kept: r.kept ?? [], generic_flags: r.generic_flags ?? [], candidates: r.candidates ?? [] });
+  const validated = validatedFrom(sid);
+  const summary2 = r.summary ? { ...r.summary } : null;
+  if (summary2 && validated.length && validated.every((v) => v.outcome)) {
+    const good = validated.filter((v) => ["PROCEED", "VALIDATE CHEAPLY"].includes(v.outcome) && (r.finalists ?? []).includes(v.candidate));
+    if (!good.length && !summary2.nothing_fits) {
+      summary2.nothing_fits = true;
+      summary2.after_validation = true;
+      summary2.message = `Nothing fits your stated constraints: every finalist was judged PIVOT or REJECT in validation. ${summary2.message}`.trim();
+    }
+    summary2.recommendable = good.map((v) => v.candidate);
+  }
+  return text({
+    sprint_id: sid,
+    stage: r.stage,
+    recorded_at: e.ts,
+    profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null,
+    screen_weights: r.screen_weights ?? null,
+    finalists: r.finalists ?? r.kept ?? [],
+    source_balance: r.source_balance ?? null,
+    summary: summary2,
+    validated,
+    generic_flags: r.generic_flags ?? [],
+    candidates: r.candidates ?? []
+  });
 });
 var SUB_RESULTS = ["replaced", "squeezed", "safe", "not_applicable"];
 var PROTECTIONS = ["private_data", "real_actions", "accountability", "existing_workflow", "audience"];
@@ -27863,6 +28059,36 @@ server.registerTool("render_verdict_card", {
     artifact_hash: sha256(svg)
   };
 } }));
+var PIPELINE = [
+  ["brief", "Brief", (ctx) => fs10.existsSync(path7.join(ctx.dir, "plan.md"))],
+  ["research", "Research", (ctx) => ctx.done("record_research")],
+  ["substitution", "Substitution test", (ctx) => ctx.done("record_substitution")],
+  ["critique", "Critique", (ctx) => ctx.done("record_critique")],
+  ["score", "Score", (ctx) => ctx.done("record_evaluation")],
+  ["decide", "Decide", (ctx) => ctx.done("record_decision")],
+  ["fit", "Founder fit and goal math", () => true],
+  ["report", "Report", (ctx) => fs10.existsSync(path7.join(ctx.dir, "validation-report.md"))],
+  ["card", "Card", (ctx) => fs10.existsSync(path7.join(ctx.dir, "verdict-card.svg"))]
+];
+server.registerTool("validation_pipeline", {
+  description: "Read-only. The one sequence of checks every idea goes through (validate, each discovery finalist, and start up to the decision): the steps with instructions, which this venture has done, the next one, and, for an idea from /genesis:discover, the founder fit and goal math to report. Follow it step by step.",
+  inputSchema: { sprint_id: external_exports.string().optional() }
+}, async ({ sprint_id }) => {
+  let method = null;
+  try {
+    method = fs10.readFileSync(path7.join(METHODS_DIR, "validation-pipeline.md"), "utf8");
+  } catch {
+    return errorResult("NOT_FOUND: the validation pipeline is missing from this install (methods/validation-pipeline.md)");
+  }
+  const sid = sprint_id ?? sprint();
+  if (!sid) return text({ venture: null, steps: PIPELINE.map(([id, title]) => ({ id, title, done: false })), next: "brief", method });
+  const ev = store.events({ sprintId: sid, limit: 1e5 }).filter((e) => e.sprint_id === sid);
+  const ctx = { dir: ventureDir(sid), done: (a) => ev.some((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded") };
+  const steps = PIPELINE.map(([id, title, check2]) => ({ id, title, done: Boolean(check2(ctx)) }));
+  const card = cardDataForVenture(store, sid, today());
+  const fit = card.lines.filter((l) => l.kind === "fit" || l.kind === "goal").map((l) => l.text);
+  return text({ venture: sid, steps, next: steps.find((s) => !s.done)?.id ?? null, founder_fit_and_goal: fit, method });
+});
 server.registerTool("use_venture", {
   description: "Bind THIS chat to an existing venture by its sprint id (see list_ventures), to continue it in a new chat.",
   inputSchema: { agent: AGENT, sprint_id: external_exports.string().regex(/^sprint-[A-Za-z0-9-]{1,80}$/) }
@@ -28034,6 +28260,11 @@ server.registerTool("record_research", {
     idempotency_key: KEY_REQUIRED
   }
 }, async (args) => act({ name: "record_research", args, execute: async () => {
+  const sid = sprint();
+  if (sid && store.getMeta(`sprint_purpose:${sid}`) === "discovery" && !PROFILE_READY(profileOf(sid))) {
+    const p = profileOf(sid);
+    throw new Error(p ? `PROFILE_NOT_READY: the founder profile has a conflict the founder has not resolved (${(p.conflicts ?? []).filter((c) => !(p.conflicts_acknowledged ?? []).includes(c.id)).map((c) => c.id).join(", ")}). Ask the founder to relax it or continue anyway, and record the profile again, before any research.` : "PROFILE_NOT_READY: record the founder profile (record_profile) with every answer before any research.");
+  }
   const errs = validateFinding(args, today());
   if (errs.length) throw new Error(`INVALID finding: ${errs.join("; ")}`);
   const checks = await Promise.all(args.sources.map((s) => checkSource(s)));
@@ -28143,6 +28374,8 @@ server.registerTool("record_critique", {
   if (errors.length) throw new Error(`INVALID critique: ${errors.join("; ")}`);
   const activeSprint = sprint();
   if (!activeSprint) throw new Error("no active sprint \u2014 call begin_sprint before record_critique");
+  if (opModeOf(activeSprint) === "validate" && store.getMeta(`sprint_purpose:${activeSprint}`) !== "discovery" && !latestSubstitution(activeSprint))
+    throw new Error("PIPELINE_ORDER: record the substitution test (record_substitution) before the critique; follow validation_pipeline");
   const allResearch = store.events({ sprintId: activeSprint, limit: 1e5 }).filter((e) => e.kind === "action" && ["record_research", "record_substitution"].includes(e.action) && e.lifecycle === "succeeded").map((e) => e.id);
   const citedRefs = args.challenges.map((ch) => ch.evidence_ref).filter((r) => r);
   const unknown2 = citedRefs.filter((r) => !allResearch.includes(r));

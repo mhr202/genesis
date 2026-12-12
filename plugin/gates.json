@@ -23,6 +23,7 @@
   "record_substitution": "auto",
   "list_substitution": "auto",
   "render_verdict_card": "auto",
+  "validation_pipeline": "auto",
   "list_candidates": "auto",
   "readiness": "auto",
   "send_email_batch": "gated",

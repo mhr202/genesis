@@ -109,6 +109,7 @@ write("skills/validate/SKILL.md", skill("genesis-validate", "validate"));
 write("skills/discover/SKILL.md", skill("genesis-discover", "discover"));
 // The research method: agents cannot read the plugin folder, so Atlas reads it with research_method and passes it on.
 write("methods/research.md", fs.readFileSync(path.join(ROOT, "docs", "methods", "research.md")));
+write("methods/validation-pipeline.md", fs.readFileSync(path.join(ROOT, "docs", "methods", "validation-pipeline.md")));
 
 // 3. agents: the role definitions only (genesis-active/ holds a project's activated specialists, never shipped)
 for (const f of fs.readdirSync(path.join(ROOT, ".claude", "agents")).filter((f) => f.endsWith(".md")).sort())

@@ -98,6 +98,8 @@ describe("the bundled server, run from the plugin folder", () => {
   });
 
   test("research_method serves the shipped method, and a validate venture reports its findings and report", async () => {
+    const vp = await srv.call("validation_pipeline", {});
+    assert.equal(vp.ok, true, vp.text); assert.match(vp.data.method, /^# Validation pipeline/);
     const m = await srv.call("research_method", {});
     assert.equal(m.ok, true, m.text);
     assert.match(m.data.method, /^# Research method/);

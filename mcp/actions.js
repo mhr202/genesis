@@ -301,8 +301,9 @@ server.registerTool("begin_sprint", {
   inputSchema: { agent: AGENT, name: z.string().min(1).max(120), idea: z.string().max(500).optional(), resume: z.boolean().optional(),
     run_mode: z.enum(["simulated", "test", "live"]).optional().describe("What the founder chose after `readiness`: simulated (default), test or live. Kept when resuming unless given."),
     operating_mode: z.enum(["build", "validate"]).optional().describe("build (default for a new venture): the decision shapes the offer and the agents build and sell it; validate: the evidence-first flow."),
-    spend_cap_usd: z.number().nonnegative().max(100000).optional().describe("Most this venture may spend, in USD; default 150. Raising it later needs configure_venture, which asks the founder.") },
-}, async ({ agent, name, idea, resume, run_mode, operating_mode, spend_cap_usd }) => {
+    spend_cap_usd: z.number().nonnegative().max(100000).optional().describe("Most this venture may spend, in USD; default 150. Raising it later needs configure_venture, which asks the founder."),
+    purpose: z.enum(["discovery"]).optional().describe("discovery: a /genesis:discover run. Research then waits until the founder profile is recorded and any conflict in it is resolved.") },
+}, async ({ agent, name, idea, resume, run_mode, operating_mode, spend_cap_usd, purpose }) => {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) || "venture";
   const t = today(), base = `sprint-${t}-${slug}`, known = new Set(store.sprintIds());
   // Same name on the same day from another chat is a different venture unless resume is asked for: suffix it.
@@ -316,6 +317,7 @@ server.registerTool("begin_sprint", {
   if (run_mode || !resumed) store.setMeta(`sprint_mode:${id}`, run_mode ?? "simulated");
   if (operating_mode || !resumed) store.setMeta(`sprint_op:${id}`, operating_mode ?? "build");
   if (spend_cap_usd !== undefined || !resumed) store.setMeta(`sprint_cap:${id}`, spend_cap_usd ?? DEFAULT_SPEND_CAP);
+  if (purpose) store.setMeta(`sprint_purpose:${id}`, purpose);
   const mode = runModeOf(id);
   const dir = ensureVentureDir(id);
   store.append({ kind: "system", sprint_id: id, claimed_agent: agent ?? null, payload: { message: resumed ? "sprint resumed" : "sprint started", name, idea: idea ?? null, today: t, run_mode: mode, operating_mode: opModeOf(id), spend_cap_usd: spendCapOf(id), modes: MODES, session_id: SESSION_ID, company_dir: shownDir(dir) } });
@@ -393,7 +395,7 @@ server.registerTool("venture_status", {
     stage: reached.at(-1) ?? "started", stages_done: reached,
     research_findings: done("record_research").length,
     substitution: (() => { const r = done("record_substitution").at(-1)?.payload?.result; return r ? { result: r.result, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: today() >= r.recheck_on } : null; })(),
-    discovery: (() => { const c = done("record_candidates").at(-1)?.payload?.result; return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [] } : null; })(),
+    discovery: (() => { const c = done("record_candidates").at(-1)?.payload?.result; return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [], finalists: c.finalists ?? c.kept ?? [], nothing_fits: c.summary?.nothing_fits ?? null } : null; })(),
     validation_report: fs.existsSync(path.join(ventureDir(id), "validation-report.md")) ? shownDir(path.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
     pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
@@ -429,60 +431,101 @@ const CANDIDATE = z.object({
   title: z.string().min(3).max(120), buyer: z.string().min(3).max(200).describe("who pays, specifically"),
   offer: z.string().min(10).max(500).describe("what they get"), price: z.string().min(1).max(120),
   delivery: z.string().min(10).max(300).describe("how the agents produce and deliver it"),
-  kind: z.enum(["service", "information", "tool", "other"]).optional(),
+  kind: z.enum(["software", "service", "information", "tool", "other"]).optional().describe("software (tool is the same), service, information or other"),
   model: z.enum(["commercial", "open_source"]).optional(), customer: z.enum(["businesses", "consumers", "developers"]).optional(),
   startup_cost_usd: z.number().nonnegative().max(10_000_000).optional().describe("money needed before the first payment or release"),
   hours_per_week: z.number().nonnegative().max(100).optional().describe("founder hours a week to run it once it is going"),
   revenue_path: z.string().max(300).optional().describe("how it makes money, or for open source how it sustains itself"),
   sustainability: z.string().max(300).optional().describe("open source only: how it pays its maintainers"),
+  involves: z.array(z.enum(D.WONT_DO.filter((x) => x !== "nothing"))).max(8).optional().describe("what running it involves, from the same list as the founder's won't-do list; [] for none"),
+  skills_required: z.array(z.enum(D.SKILLS)).max(8).optional().describe("skills the founder must bring (not what the agents do); [] for none"),
   signals: z.array(z.string().min(8).max(64)).min(1).max(10).describe("event ids (or 8+ character prefixes) of the research findings this idea answers"),
   screen: z.object(Object.fromEntries(D.SCREEN_CRITERIA.map((k) => [k, SCORE]))).optional(),
-  sellers_found: z.number().int().min(0).max(1000).optional().describe("how many existing sellers the crowdedness check found"),
-  decision: z.enum(["keep", "cut"]).optional(), cut_reason: z.string().max(300).optional(), generic_reason: z.string().max(300).optional(),
+  incumbent: z.object({ ref: z.string().min(8).max(64).describe("the 'Incumbent (c<n>): ...' finding"), offered: z.enum(["free", "built_in", "paid", "none", "unknown"]), who: z.string().max(120).optional() }).optional()
+    .describe("screened stage: does the platform owner or an incumbent already offer this free or built in?"),
+  sellers_found: z.number().int().min(0).max(1000).optional().describe("how many existing sellers the incumbent lookup found"),
+  critic_fatal: z.boolean().optional(), critic_reason: z.string().max(300).optional(), generic_reason: z.string().max(300).optional(),
+  decision: z.enum(["keep", "cut"]).optional().describe("ignored: the server picks the finalists"), cut_reason: z.string().max(300).optional(),
 });
+const PROFILE_READY = (p) => Boolean(p) && (p.conflicts ?? []).every((c) => (p.conflicts_acknowledged ?? []).includes(c.id));
 server.registerTool("record_profile", {
-  description: "Atlas only. Record the founder profile for a discovery venture: commitment, model (commercial or open source), money to invest, income goal, risk, customer type, country, fields, reach, skills and what they won't do. record_candidates then refuses ideas that break its limits (budget, hours, model, customer type) and weights the screen by it. Records only.",
+  description: "Atlas only. Record the founder profile for a discovery venture. Every field the founder answers is required, including country, skills, an income target and what they won't do (['nothing'] is an answer; silence is not). The server checks the profile for combinations that rarely work together and returns them with the constraint that would help most to relax; research stays blocked until the founder relaxes it (record the profile again) or chooses to continue (record it again with conflicts_acknowledged). record_candidates then filters ideas by the profile and weights the screen by it. Records only.",
   inputSchema: { agent: AGENT,
     commitment: z.enum(Object.keys(D.COMMITMENTS)), hours_per_week: z.number().positive().max(100).optional().describe("defaults by commitment: side 8, part_time 20, full_time 40"),
-    model: z.enum(D.MODELS), budget_usd: z.number().nonnegative().max(10_000_000).describe("money the founder will put in before the first payment"),
-    ambition: z.enum(D.AMBITIONS), income_goal: z.string().max(200).optional().describe("e.g. $2,000 a month within 6 months"),
+    model: z.enum(D.MODELS), business_types: z.array(z.enum(D.BUSINESS_TYPES)).min(1).max(4).default(["any"]).describe("the kinds of business the founder wants, e.g. ['software'] for software only"),
+    budget_usd: z.number().nonnegative().max(10_000_000).describe("money the founder will put in before the first payment"),
+    ambition: z.enum(D.AMBITIONS), income_goal: z.string().min(2).max(200).describe("the founder's income target, e.g. '$2,000 a month within 6 months', or 'no target'"),
     risk: z.enum(D.RISKS), customers: z.array(z.enum(D.CUSTOMERS)).min(1).max(4),
-    country: z.string().max(80).optional(), fields: z.array(z.string().min(2).max(80)).min(1).max(8), reach: z.array(z.string().min(2).max(120)).max(8).default([]),
-    skills: z.string().max(500).optional(), wont_do: z.array(z.string().min(2).max(120)).max(10).default([]), idempotency_key: KEY_REQUIRED },
+    country: z.string().min(2).max(80), fields: z.array(z.string().min(2).max(80)).min(1).max(8), reach: z.array(z.string().min(2).max(120)).min(1).max(8).describe("who they can reach; ['Nobody yet'] when no one"),
+    skills: z.array(z.enum(D.SKILLS)).min(1).max(10), skills_note: z.string().max(500).optional(),
+    wont_do: z.array(z.enum(D.WONT_DO)).min(1).max(8).describe("['nothing'] when nothing is ruled out"), wont_do_note: z.string().max(500).optional().describe("anything else ruled out, in the founder's words"),
+    conflicts_acknowledged: z.array(z.string().max(60)).max(10).default([]).describe("ids of conflicts the founder chose to continue with anyway"),
+    idempotency_key: KEY_REQUIRED },
 }, async (args) => act({ name: "record_profile", args, execute: () => {
   const id = sprint();
   if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  if (args.wont_do.includes("nothing") && args.wont_do.length > 1) throw new Error("INVALID profile: wont_do is either ['nothing'] or a list of things ruled out, not both");
   const { agent, idempotency_key, ...profile } = args;
   profile.hours_per_week = profile.hours_per_week ?? D.COMMITMENTS[profile.commitment];
+  profile.conflicts = D.profileConflicts(profile);
+  profile.conflicts_acknowledged = profile.conflicts_acknowledged.filter((c) => profile.conflicts.some((x) => x.id === c));
+  const ready = PROFILE_READY(profile);
   store.setMeta(`sprint_profile:${id}`, JSON.stringify(profile));
-  return { result: { recorded: true, profile, screen_weights: D.screenWeights(profile) }, request_echo: { profile } };
+  const open = profile.conflicts.filter((c) => !profile.conflicts_acknowledged.includes(c.id));
+  const relax = D.relaxFirst(open);
+  return { result: { recorded: true, ready, profile, screen_weights: D.screenWeights(profile),
+    conflicts: open, relax_first: relax,
+    next: ready ? "Research may start." : `Before any research, tell the founder plainly: ${open.map((c) => c.message).join(" ")} The constraint that would help most to relax is ${relax.constraint} (${relax.suggestion}). Ask whether to relax it (then record the profile again with it changed) or to continue anyway (then record it again with conflicts_acknowledged: [${open.map((c) => `"${c.id}"`).join(", ")}]).` },
+    request_echo: { profile } };
 } }));
 
 server.registerTool("record_candidates", {
-  description: "Atlas only. Record the discovery list of candidate ideas for this venture: stage 'generated' (the ideas, each citing the signals it answers) or 'screened' (each with five 0-5 scores: pays, fit, deliverable, reachable, speed; the crowdedness count; and keep or cut, at most 5 kept). Refuses any idea that cites no recorded supported or contradicted finding of this venture, repeated ideas, and keeping an idea flagged as generic without a reason. Records only.",
+  description: "Atlas only. Record the discovery ideas for this venture. Stage 'generated': each idea cites the signals it answers and states its cost, hours, model, customer, kind, what it involves and the skills it needs; ideas that break the founder profile are FILTERED with their reasons (listed, never researched). Stage 'screened': every idea that passed the filters needs its seven 0-5 scores and its incumbent check (a recorded 'Incumbent (c<n>)' finding and whether the platform owner or an incumbent offers it free, built in, paid or not at all). The server then picks up to three finalists: highest score first, one per signal type unless the other types have nothing that passed; never an idea an incumbent offers free or built in. It returns the reason for every idea that is not a finalist, and an honest summary that says 'nothing fits' first when nothing does. Records only.",
   inputSchema: { agent: AGENT, stage: z.enum(["generated", "screened"]), profile: z.string().max(1000).optional(), candidates: z.array(CANDIDATE).min(1).max(20), idempotency_key: KEY_REQUIRED },
 }, async (args) => act({ name: "record_candidates", args, execute: () => {
   const id = sprint();
   if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
   const profile = profileOf(id);
-  const { errors, candidates, weights } = D.checkCandidates(args, findingsOf(id), profile);
+  if (store.getMeta(`sprint_purpose:${id}`) === "discovery" && !PROFILE_READY(profile)) throw new Error("PROFILE_NOT_READY: record the founder profile, and resolve any conflict it reports, before recording ideas");
+  const { errors, candidates, weights, finalists, balance, summary } = D.checkCandidates(args, findingsOf(id), profile);
   if (errors.length) throw new Error(`INVALID candidates (nothing recorded): ${errors.slice(0, 12).join("; ")}${errors.length > 12 ? `; and ${errors.length - 12} more` : ""}`);
   const generic = candidates.filter((c) => c.generic).map((c) => ({ id: c.id, generic: c.generic }));
-  return { result: { stage: args.stage, count: candidates.length, kept: candidates.filter((c) => c.decision === "keep").map((c) => c.id), generic_flags: generic,
-    ranking: args.stage === "screened" ? candidates.map((c) => ({ rank: c.rank, id: c.id, title: c.title, score: c.score, total: c.total, decision: c.decision })) : undefined,
+  return { result: { stage: args.stage, count: candidates.length, finalists, kept: finalists,
+    filtered: candidates.filter((c) => c.status === "filtered").map((c) => ({ id: c.id, title: c.title, reason: c.reason })),
+    generic_flags: generic, source_balance: balance, summary,
+    ranking: args.stage === "screened" ? candidates.map((c) => ({ rank: c.rank, id: c.id, title: c.title, score: c.score ?? null, status: c.status, reason: c.reason ?? null })) : undefined,
     screen_weights: weights, profile_applied: Boolean(profile), candidates },
     request_echo: { stage: args.stage, profile: args.profile ?? null } };
 } }));
 
+// Ventures validated from a discovery run name it in their idea: "(from <discovery id> c<n>)".
+const validatedFrom = (sid) => store.sprintIds().filter((v) => v !== sid).map((v) => {
+  const ev = store.events({ sprintId: v, limit: 100_000 }).filter((e) => e.sprint_id === v);
+  const idea = ev.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload?.idea ?? "";
+  const m = new RegExp(`\\(from ${sid.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} (c\\d+)\\)\\s*$`).exec(idea);
+  if (!m) return null;
+  const d = ev.filter((e) => e.kind === "action" && e.action === "record_decision" && e.lifecycle === "succeeded").at(-1);
+  return { venture: v, candidate: m[1], outcome: d ? (d.payload?.result?.outcome ?? d.payload?.request_echo?.outcome ?? null) : null };
+}).filter(Boolean);
+
 server.registerTool("list_candidates", {
-  description: "Read-only. The latest discovery candidate list of this venture (or a given venture id): stage, each idea with its resolved signals, generic flag and, once screened, scores, total, rank and keep or cut.",
+  description: "Read-only. The latest discovery ideas of this venture (or a given venture id): the founder profile, each idea with its signals, status (finalist, filtered, incumbent, fatal, generic, thin or cut) and plain reason, scores out of 100, the source-balance note, the ideas validated from it with their verdicts, and the honest summary: whether anything fits (after validation too), the constraint that blocked the most ideas, and the closest idea labelled as not fitting.",
   inputSchema: { sprint_id: z.string().optional() },
 }, async ({ sprint_id }) => {
   const sid = sprint_id ?? sprint();
   const e = sid ? latestCandidates(sid) : null;
   if (!e) return text({ sprint_id: sid ?? null, stage: null, profile: sid ? profileOf(sid) : null, candidates: [], note: "no candidates recorded for this venture" });
   const r = e.payload?.result ?? {};
-  return text({ sprint_id: sid, stage: r.stage, recorded_at: e.ts, profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null, screen_weights: r.screen_weights ?? null, kept: r.kept ?? [], generic_flags: r.generic_flags ?? [], candidates: r.candidates ?? [] });
+  const validated = validatedFrom(sid);
+  const summary = r.summary ? { ...r.summary } : null;
+  // After validation, an idea "fits" only if it was a finalist and its verdict is PROCEED or VALIDATE CHEAPLY.
+  if (summary && validated.length && validated.every((v) => v.outcome)) {
+    const good = validated.filter((v) => ["PROCEED", "VALIDATE CHEAPLY"].includes(v.outcome) && (r.finalists ?? []).includes(v.candidate));
+    if (!good.length && !summary.nothing_fits) { summary.nothing_fits = true; summary.after_validation = true; summary.message = `Nothing fits your stated constraints: every finalist was judged PIVOT or REJECT in validation. ${summary.message}`.trim(); }
+    summary.recommendable = good.map((v) => v.candidate);
+  }
+  return text({ sprint_id: sid, stage: r.stage, recorded_at: e.ts, profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null, screen_weights: r.screen_weights ?? null,
+    finalists: r.finalists ?? r.kept ?? [], source_balance: r.source_balance ?? null, summary, validated, generic_flags: r.generic_flags ?? [], candidates: r.candidates ?? [] });
 });
 
 // ---------- substitution test: could a buyer just ask a general AI assistant to do this? ----------
@@ -592,6 +635,37 @@ server.registerTool("render_verdict_card", {
     card: { verdict: data.verdict, score: data.score, findings: data.findings, sourced: data.sourced, unsupported: data.unsupported, lines: data.lines.map((l) => l.text) }, uploaded: false },
     artifact_hash: sha256(svg) };
 } }));
+
+// ---------- the shared validation pipeline (ADR-017) ----------
+// One sequence of checks for every flow: /genesis:validate, each finalist of /genesis:discover, and /genesis:start up to
+// the decision. The text lives in docs/methods/validation-pipeline.md (methods/ in the plugin); the status comes from
+// the record, so a check added to the pipeline applies to every flow at once.
+const PIPELINE = [
+  ["brief", "Brief", (ctx) => fs.existsSync(path.join(ctx.dir, "plan.md"))],
+  ["research", "Research", (ctx) => ctx.done("record_research")],
+  ["substitution", "Substitution test", (ctx) => ctx.done("record_substitution")],
+  ["critique", "Critique", (ctx) => ctx.done("record_critique")],
+  ["score", "Score", (ctx) => ctx.done("record_evaluation")],
+  ["decide", "Decide", (ctx) => ctx.done("record_decision")],
+  ["fit", "Founder fit and goal math", () => true],
+  ["report", "Report", (ctx) => fs.existsSync(path.join(ctx.dir, "validation-report.md"))],
+  ["card", "Card", (ctx) => fs.existsSync(path.join(ctx.dir, "verdict-card.svg"))],
+];
+server.registerTool("validation_pipeline", {
+  description: "Read-only. The one sequence of checks every idea goes through (validate, each discovery finalist, and start up to the decision): the steps with instructions, which this venture has done, the next one, and, for an idea from /genesis:discover, the founder fit and goal math to report. Follow it step by step.",
+  inputSchema: { sprint_id: z.string().optional() },
+}, async ({ sprint_id }) => {
+  let method = null;
+  try { method = fs.readFileSync(path.join(METHODS_DIR, "validation-pipeline.md"), "utf8"); } catch { return errorResult("NOT_FOUND: the validation pipeline is missing from this install (methods/validation-pipeline.md)"); }
+  const sid = sprint_id ?? sprint();
+  if (!sid) return text({ venture: null, steps: PIPELINE.map(([id, title]) => ({ id, title, done: false })), next: "brief", method });
+  const ev = store.events({ sprintId: sid, limit: 100_000 }).filter((e) => e.sprint_id === sid);
+  const ctx = { dir: ventureDir(sid), done: (a) => ev.some((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded") };
+  const steps = PIPELINE.map(([id, title, check]) => ({ id, title, done: Boolean(check(ctx)) }));
+  const card = VC.cardDataForVenture(store, sid, today());
+  const fit = card.lines.filter((l) => l.kind === "fit" || l.kind === "goal").map((l) => l.text);
+  return text({ venture: sid, steps, next: steps.find((s) => !s.done)?.id ?? null, founder_fit_and_goal: fit, method });
+});
 
 server.registerTool("use_venture", {
   description: "Bind THIS chat to an existing venture by its sprint id (see list_ventures), to continue it in a new chat.",
@@ -748,6 +822,13 @@ server.registerTool("record_research", {
     idempotency_key: KEY_REQUIRED,
   },
 }, async (args) => act({ name: "record_research", args, execute: async () => {
+  // Discovery: no research until the founder has answered the profile and any conflict in it is resolved.
+  const sid = sprint();
+  if (sid && store.getMeta(`sprint_purpose:${sid}`) === "discovery" && !PROFILE_READY(profileOf(sid))) {
+    const p = profileOf(sid);
+    throw new Error(p ? `PROFILE_NOT_READY: the founder profile has a conflict the founder has not resolved (${(p.conflicts ?? []).filter((c) => !(p.conflicts_acknowledged ?? []).includes(c.id)).map((c) => c.id).join(", ")}). Ask the founder to relax it or continue anyway, and record the profile again, before any research.`
+      : "PROFILE_NOT_READY: record the founder profile (record_profile) with every answer before any research.");
+  }
   const errs = validateFinding(args, today());
   if (errs.length) throw new Error(`INVALID finding: ${errs.join("; ")}`);
   const checks = await Promise.all(args.sources.map((s) => checkSource(s)));
@@ -867,6 +948,10 @@ server.registerTool("record_critique", {
   if (errors.length) throw new Error(`INVALID critique: ${errors.join("; ")}`);
   const activeSprint = sprint();
   if (!activeSprint) throw new Error("no active sprint — call begin_sprint before record_critique");
+  // The shared validation pipeline (ADR-017): in a venture being validated, the substitution test comes before the
+  // critique, so the critic can challenge it. A discovery run critiques a shortlist, not one idea, and is exempt.
+  if (opModeOf(activeSprint) === "validate" && store.getMeta(`sprint_purpose:${activeSprint}`) !== "discovery" && !latestSubstitution(activeSprint))
+    throw new Error("PIPELINE_ORDER: record the substitution test (record_substitution) before the critique; follow validation_pipeline");
   // Validate evidence_refs point to real research findings in this sprint, or to its substitution test (ADR-015),
   // which the critic is asked to challenge too.
   const allResearch = store.events({ sprintId: activeSprint, limit: 100_000 })

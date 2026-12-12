@@ -30,52 +30,62 @@ ideas that cite none (`record_candidates`).
 - **Build nothing.** Never call `deploy_site`, `publish_site`, `draft_email`, `send_email`, `send_email_batch`,
   `create_stripe_product`, `charge_customer`, `record_payment` or `record_spend` in this flow.
 - **Never ask the founder for homework.** If something needs finding out, an agent finds it.
+- **One scale, plain chat.** Every score is out of 100. Finding, event and candidate ids go in the files
+  (`signals.md`, `candidates.json`, `shortlist.md`), never in chat messages or feed posts; in the chat, name ideas by
+  title and say why in plain sentences.
+- **Never recommend an idea that breaks a stated constraint.**
 
 ## 0. Profile
-The profile is what makes the ideas this founder's, and the server holds every idea to it. Skip any question that what
-they already said answers clearly; they can always type their own answer.
+The profile is what makes the ideas this founder's, and the server holds every idea to it. Every question below must
+be answered before any research: the server refuses research in a discovery venture until the profile is complete
+and any conflict in it is resolved. **Do not proceed on silence.** If a card comes back empty or dismissed, ask again;
+never fill an answer in yourself. What the founder already said may pre-select an option, but they still confirm it.
 
-`ping`. Then **one AskUserQuestion call with four questions**:
-- **Commitment** (header "Commitment"): "Side hustle (a few hours a week)", "Part-time (about 20 hours a week)",
-  "Full time".
-- **What kind** (header "Model"): "A business that sells something", "An open-source project (sustained by sponsors,
-  support or a hosted version)", "Either".
-- **Money to invest** (header "Invest"): "Nothing", "Up to $500", "Up to $5,000", "More than $5,000".
-- **Goal** (header "Goal"): "Income within 30 days", "Steady side income", "Replace my salary", "Something that could
-  get big".
+`ping`, then four AskUserQuestion calls, four questions each except the last:
+1. **Commitment** (header "Commitment"): "Side hustle (a few hours a week)", "Part-time (about 20 hours a week)",
+   "Full time". **Model** (header "Model"): "A business that sells something", "An open-source project (sustained by
+   sponsors, support or a hosted version)", "Either". **Money to invest** (header "Invest"): "Nothing", "Up to $500",
+   "Up to $5,000", "More than $5,000". **Goal** (header "Goal"): "Income within 30 days", "Steady side income",
+   "Replace my salary", "Something that could get big".
+2. **Field** (header "Your field", multiSelect): the four most likely from what they said, or "Finance and
+   accounting", "Health care", "Software and tech", "Trades and local services". **Reach** (header "Reach",
+   multiSelect): "Past clients or my industry", "An online community or audience", "A professional network", "Nobody
+   yet". **Customers** (header "Customers", multiSelect): "Businesses", "Consumers", "Developers", "Any". **Risk**
+   (header "Risk"): "Low: no money at risk until someone pays", "Medium: some upfront cost is fine", "High: I'll bet on
+   something big".
+3. **Country** (header "Country"): "United States", "United Kingdom", "European Union", "Canada" (they can type
+   another). **Skills** (header "Skills", multiSelect): "Software development", "Writing and content", "Sales and
+   marketing", "Design" (they can type others; map to software, writing, design, sales, marketing, data, finance,
+   teaching, operations or domain_expertise). **Income target** (header "Income"): "$500 a month", "$2,000 a month",
+   "Replace my salary", "No target". **Won't do** (header "Won't do", multiSelect): "Nothing", "Selling or sales
+   outreach", "Phone or video calls", "Physical goods" (they can type others: on-call support, posting content in
+   public, travel, licensed work). "Nothing" is an answer.
+4. **Business type** (header "Type", multiSelect): "Software", "A service", "An information product", "Any".
+   **How far** (header "How far"): "Shortlist + validate the finalists (Recommended)", which is the most thorough and
+   costs roughly four quick validations' worth of tokens; or "Shortlist only", about a third of that.
 
-Then **a second AskUserQuestion call with four questions**:
-- **Field** (header "Your field", multiSelect): the fields they know from work or life. Offer the four most likely from
-  what they said, or "Finance and accounting", "Health care", "Software and tech", "Trades and local services".
-- **Reach** (header "Reach", multiSelect): "Past clients or my industry", "An online community or audience",
-  "A professional network", "Nobody yet".
-- **Customers** (header "Customers", multiSelect): "Businesses", "Consumers", "Developers", "Any".
-- **Risk** (header "Risk"): "Low: no money at risk until someone pays", "Medium: some upfront cost is fine",
-  "High: I'll bet on something big".
-
-Then **a third** (header "How far"):
-- **Shortlist + validate the top 3 (Recommended)**: signals, about 12 ideas, a screen, then a quick validation of the
-  best three and a comparison. The most thorough and the most expensive: roughly five quick validations' worth of
-  tokens.
-- **Shortlist only**: signals, ideas and the screen, stopping at a ranked shortlist of up to five. About a third of the
-  cost.
-
-In the same message as the third card, ask in one line for: their country, any specific skill or access, an income
-target if they have one (for example "$2,000 a month within 6 months"), and anything they won't do (for example "no
-phone calls", "nothing medical"). Accept "nothing" and move on.
-
-`begin_sprint` with name `Discovery <today>`, `idea` = a one-sentence profile, `operating_mode: "validate"`,
-`run_mode: "simulated"`, `spend_cap_usd: 0`. Then `record_profile` with the answers mapped:
+`begin_sprint` with name `Discovery <today>`, `idea` = a one-sentence profile, `purpose: "discovery"`,
+`operating_mode: "validate"`, `run_mode: "simulated"`, `spend_cap_usd: 0`. Then `record_profile` with the answers
+mapped:
 - **commitment:** `side`, `part_time` or `full_time`;
 - **model:** `commercial`, `open_source` or `either`;
-- **budget_usd:** 0, 500, 5000, or their figure;
+- **business_types;**
+- **budget_usd;**
 - **ambition:** `income_soon`, `side_income`, `replace_salary` or `big`;
-- **risk:** `low`, `medium` or `high`;
-- **customers;**
-- **country, fields, reach, skills, income_goal** and **wont_do.**
+- **income_goal**, **risk**, **customers**, **country** and **fields;**
+- **reach:** `["Nobody yet"]` when no one;
+- **skills;**
+- **wont_do:** `["nothing"]` when nothing is ruled out.
 
-It returns the screen weights for this founder. Write `<venture>/profile.md` (the answers, the weights in plain words,
-today, how far). Post it.
+**Conflict check.** `record_profile` checks the answers in code for combinations that rarely work together. If it
+returns `conflicts`, stop before any research and tell the founder plainly, in one short paragraph, what the conflict
+is and that `relax_first` names the constraint that would help most to relax. Then ask one AskUserQuestion (header
+"Conflict"): "Relax <constraint> (<suggestion>)" or "Continue anyway".
+- **Relax:** record the profile again with that answer changed.
+- **Continue anyway:** record it again with `conflicts_acknowledged` set to the conflicts' ids.
+
+Research starts only when `record_profile` returns `ready: true`. Write `<venture>/profile.md` (the answers, any
+conflict and what the founder chose, the weights in plain words, today, how far).
 
 ## 1. Signal hunt
 Three `research` agents **in parallel** (one message, three Agent calls), all in the founder's fields, each owning one
@@ -113,99 +123,110 @@ When all three are back, `list_research` and write `<venture>/signals.md`: the s
 event id, the buyer it points to, and its source.
 
 ## 2. Ideas
-One `strategy` agent. Its prompt: the `Today is` line, the profile and constraints, `signals.md`, and:
-- Write 10 to 15 candidate ideas to `<venture>/candidates.json` as a JSON array. Each has `id` (`c1`, `c2`, ...),
-  `title`, `buyer` (a specific person or business who pays), `offer`, `price`, `delivery` (how the agents produce and
-  deliver it), `kind` (`service`, `information`, `tool` or `other`), `signals` (the event ids it answers; at least
-  one, and two or more for any idea you expect to make the shortlist), and the profile fields:
-  - `model` (`commercial` or `open_source`);
-  - `customer` (`businesses`, `consumers` or `developers`);
-  - `startup_cost_usd` (money needed before the first payment or release);
-  - `hours_per_week` (founder hours to run it once going);
-  - `revenue_path` (how it makes money);
-  - for open source, `sustainability` (how it pays its maintainers: sponsors, paid support, a hosted tier, dual
-    licensing).
-- Every idea must answer at least one signal, fit the profile and respect what they won't do. The server **refuses**
-  any idea that costs more than the budget, needs more hours than the founder has, or doesn't match the model or
-  customer type. Be honest about cost and hours: an understated figure only moves the problem to the founder.
-- The agents must be able to deliver it: reports, audits, research, documents, templates, monitoring, done-for-you
-  admin. Nothing that needs the founder on the phone all day, physical goods, or a licence the founder lacks.
-- Mix the kinds where the profile allows: services, information products and tools. A full-time, big-ambition
-  founder should see some ideas that can grow past one person; a side hustle should see ideas that run in their
-  hours.
-- Avoid the ideas anyone would get without evidence (an AI newsletter, a consumer app, a course on making money, a
-  generic template). The server flags those.
+One `strategy` agent. Its prompt: the `Today is` line, the profile and what they won't do, `signals.md`, and:
+- Write 10 to 15 candidate ideas to `<venture>/candidates.json` as a JSON array. Each has:
+  - `id` (`c1`, `c2`, ...), `title`, `buyer`, `offer`, `price` and `delivery`;
+  - `kind`: `software`, `service`, `information` or `other`;
+  - `model` and `customer`;
+  - `startup_cost_usd` and `hours_per_week`, honest, because understating them only moves the problem to the founder;
+  - `revenue_path`, and for open source `sustainability`;
+  - `involves`: what running it involves, from `selling`, `calls`, `physical_goods`, `on_call_support`,
+    `public_content`, `travel` and `licensed_work`, or `[]`;
+  - `skills_required`: skills the founder must bring, not what the agents do, or `[]`;
+  - `signals`: the event ids it answers, at least one, and two or more for any idea meant to be a finalist.
+- Every idea must answer at least one signal. Avoid the ideas anyone would get without evidence; the server flags
+  them.
 
-Then you call `record_candidates` with `stage: "generated"`, the profile, and the list. If it refuses ideas (no real
-signal, a repeat, over budget or hours, the wrong model or customer, missing fields), drop them or ask the strategy
-agent once to fix those, then record again. Post the count, and
-how many were flagged as generic.
+Then call `record_candidates` with `stage: "generated"`. The server **filters** every idea that breaks the profile:
+- the budget or the hours;
+- the model or the customer;
+- the business type;
+- anything on the won't-do list;
+- a skill the founder lacks.
+
+A filtered idea is listed with its reasons and never researched. If the server refuses the record (no real signal, a
+repeat, a missing field), fix those or ask the strategy agent once, and record again. In the chat, say in plain
+sentences how many ideas there are, how many were filtered, and the main reasons.
 
 ## 3. Screen
-The critic and the evaluator work independently, as in validation: the critic never sees scores, and the evaluator
-never sees the critique. You combine them.
+Only ideas that passed the filters are screened. The critic and the evaluator work independently: the critic never
+sees scores, and the evaluator never sees the critique.
 
-1. **Crowdedness.** One `research` agent. For each candidate, search for businesses already selling that offer to that
-   buyer and record one finding per candidate (`question` starting `Crowdedness (c<n>):`) with the count of sellers
-   found and the best examples' prices. Send back the counts.
-2. **Challenge.** One `critic` agent. Its prompt: the `Today is` line, the method, the profile, `candidates.json` and
-   the crowdedness counts, never any scores. Challenge every candidate whose signals do not support it, that is
-   generic, crowded, or beyond what the agents can deliver, citing finding ids; name any challenge that is fatal.
-   Record it with `record_critique` (idea "Discovery shortlist").
-3. **Scores.** One `evaluator` agent. Its prompt: the `Today is` line, the profile, `candidates.json` and the
-   crowdedness counts, never the critique. Score every candidate 0 to 5 on seven criteria, citing finding ids from
-   `list_research` for each score:
-   - **pays:** evidence buyers already pay; for open source, that users fund or pay for something like it;
-   - **fit:** fit with this founder's field, reach, skills and constraints;
-   - **deliverable:** the agents can produce it, with upkeep the founder's hours allow;
-   - **reachable:** buyers or users can be named and reached;
-   - **speed:** time to a first payment, or for open source to first real users;
-   - **size:** how big it can get;
-   - **moat:** how hard it is to copy once it works.
+1. **Incumbent check.** One `research` agent, with the passing ideas only. For each idea it runs **one** quick lookup:
+   does the platform owner or an incumbent already offer this free or built in? It records one finding per idea, with
+   `question` starting `Incumbent (c<n>):`, giving who offers it, free, built in or paid, and the number of sellers
+   found. It sends back, per idea: the finding's id, `offered` (`free`, `built_in`, `paid`, `none` or `unknown`), who,
+   and the seller count. An idea already offered free or built in goes no further.
+2. **Challenge.** One `critic` agent with the method, the profile, the passing ideas and the incumbent results, never
+   any scores. It challenges ideas whose signals do not support them, generic ones, crowded ones, and ones beyond what
+   the agents can deliver, and names any challenge that is fatal. It records the critique (`record_critique`, idea
+   "Discovery shortlist").
+3. **Scores.** One `evaluator` agent with the profile, the passing ideas and the incumbent results, never the
+   critique. It scores each idea 0 to 5 on pays, fit, deliverable, reachable, speed, size and moat, citing findings
+   (a score without one is at most 2), and sends the scores back as JSON. It records nothing.
+4. **Record.** Call `record_candidates` with `stage: "screened"`:
+   - every idea, with the passing ones carrying their scores, `incumbent` (`ref`, `offered`, `who`) and
+     `sellers_found`;
+   - `critic_fatal: true` and `critic_reason` for any idea the critic called fatal.
 
-   A score without a cited finding is at most 2. Send the scores back as JSON. This is a screen, not an evaluation: it
-   records nothing.
-4. **Record.** Call `record_candidates` with `stage: "screened"`: every candidate with its scores, `sellers_found`, and
-   a `decision`. The server computes each idea's **score out of 100, weighted by this founder's profile** (a side hustle
-   weights speed and upkeep, "something big" weights size and moat, low risk weights proven spending). Keep **the top
-   five by that score, minus any the critic called fatal** (say so in `cut_reason`); cut the rest with a reason. The
-   server refuses to keep an idea with fewer than two distinct signals, or with none that holds today. A
-   generic-flagged idea is kept only with a `generic_reason`.
+   **The server picks the finalists, not you:**
+   - up to three, highest weighted score (out of 100) first;
+   - at most one per signal type (spending, forced demand, buyer voice), unless the other types have nothing that
+     passed;
+   - never an idea that is filtered, already offered free or built in, fatal, generic, or resting on fewer than two
+     signals or none current.
 
-Write `<venture>/shortlist.md`: a ranked table of the kept ideas (title, buyer, offer, price, startup cost, hours a week,
-score out of 100, the strongest signal with its source, sellers found, the critic's main challenge), then the cut ones in one line each.
-Post the top three to the feed and show the table in the chat.
+   It returns the reason for every idea that is not a finalist, a `source_balance` note when the cap changed the
+   result, and a `summary`.
 
-If the founder chose **Shortlist only**, ask one AskUserQuestion (header "Next", multiSelect): which ideas to validate
-now (the kept ones as options), or "Stop here". Go to step 4 with their choice, or stop.
+Write `<venture>/shortlist.md`: the finalists (title, buyer, offer, price, startup cost, hours a week, score out of 100,
+strongest signal with its source, sellers found, the critic's main challenge), then every other idea in one line with
+its plain reason, grouped as filtered, already offered by an incumbent, fatal, and lower scores. In the chat, give the
+finalists by title with score and one plain sentence each. If `source_balance` is present, say in one sentence how the
+one-per-signal-type rule changed the result. If `summary.nothing_fits`, go straight to step 5.
 
-## 4. Validate the top 3
-One after another (a chat holds one venture at a time), for each of the top three kept ideas:
-1. `begin_sprint` with a short name for the idea, `idea` = its buyer, offer and price in one sentence followed by
-   `(from <discovery venture id> <candidate id>)`, which links the two for the comparison and the benchmark,
-   `operating_mode: "validate"`, `run_mode: "simulated"`, `spend_cap_usd: 0`.
-2. Run the `/genesis:validate` flow at **quick** depth, with focus **Will people pay** and **Reaching buyers** (for an
-   open-source idea: **will people use it, and will anyone fund it**), and with the founder profile in every brief, from its
-   step 1 (brief) to step 6 (report). In the research prompt, include the idea's signals from the discovery venture
-   (`list_research` with the discovery venture's `sprint_id`) as leads to re-check and record in this venture. Do not
-   ask the founder anything in between.
-3. Post the verdict to the feed and tell the founder in one line.
+If the founder chose **Shortlist only**, ask one AskUserQuestion (header "Next", multiSelect): which finalists to
+validate now, or "Stop here".
 
-## 5. Compare and choose
-Write `company/ventures/<discovery venture>/comparison.md` and show it in the chat: one row per validated idea with the
-verdict, total score, startup cost, hours a week, strongest evidence for, biggest risk, biggest unknown and the
-report's path. Recommend one, with the reason taken from the reports and the founder's profile. A REJECT is never recommended; if all three are REJECT, say so and offer to
-validate the next two on the shortlist.
+## 4. Validate the finalists
+One after another (a chat holds one venture at a time), for each finalist:
+1. `begin_sprint` with a short name, `idea` = its buyer, offer and price in one sentence followed by
+   `(from <discovery venture id> <candidate id>)`, which links them, `operating_mode: "validate"`,
+   `run_mode: "simulated"`, `spend_cap_usd: 0`.
+2. Run the **validation pipeline**: call `validation_pipeline` and follow it step by step, at quick depth, with focus
+   "will people pay" and "reaching buyers" (for open source, "will people use it, and will anyone fund it"). It
+   includes the substitution test, the founder fit and goal math, the report and the card. Do not ask the founder
+   anything in between.
+3. Tell the founder the verdict in one plain sentence.
 
-Then ask one AskUserQuestion (header "Next"): **Build <recommended idea>**, **Build another one** (then ask which),
-**Validate the next ideas on the shortlist**, **Stop here**.
+## 5. The ending: honest first
+`use_venture` back to the discovery venture and call `list_candidates`. Its `summary` covers both the screen and the
+validations.
 
-**Build:** `use_venture` with that idea's venture id, then follow `/genesis:start` from its set-up step (run mode and
-spending cap) as a validated idea: `begin_sprint` with `resume: true`, the same name and `operating_mode: "build"`,
-skip research to decision, and continue at strategy with its `validation-report.md`. For an open-source idea, say plainly that
-build mode builds and sells its paid side (support, a hosted tier, sponsorship tiers); publishing the code and growing
-its community are the founder's to run for now.
+**If `summary.nothing_fits`,** the first words of the final message are **"Nothing fits."**, followed by:
+1. the single constraint that blocked the most ideas (`summary.top_blocker`), in plain words;
+2. if there is a closest idea (`summary.closest`), its title, labelled clearly as **not fitting**, why it does not fit,
+   and what the founder could change for it to fit (`summary.closest.change`);
+3. an offer of a narrower rerun: one AskUserQuestion (header "Rerun"), with "Rerun with <top blocker> relaxed",
+   "Rerun narrowed to one field" and "Stop here".
+
+Never recommend an idea that breaks a stated constraint.
+
+**Otherwise,** write `company/ventures/<discovery venture>/comparison.md` and show it in the chat: one row per
+validated finalist with its verdict, score out of 100, startup cost, hours a week, strongest evidence for, biggest
+risk, biggest unknown and its card's path. Recommend one, only among `summary.recommendable`, with the reason in plain
+sentences.
+
+Then ask one AskUserQuestion (header "Next"):
+- Build <recommended idea>
+- Build another one (then ask which)
+- Validate more ideas from the shortlist
+- Stop here
+
+**Build:** `use_venture` with that idea's venture, then follow `/genesis:start` from its set-up step as a validated
+idea. For an open-source idea, say plainly that build mode builds and sells its paid side; publishing the code and
+growing its community are the founder's to run for now.
 
 ## Tone
-Plain, specific and numeric. "Dental practices posted 40 claim-appeal jobs on Upwork this month (finding 3f2a91c0)"
-beats "there is demand in healthcare admin". Never present an idea as promising without the signal that makes it so.
+Plain, specific and numeric. "Dental practices posted 40 claim-appeal jobs on Upwork this month" beats "there is
+demand in healthcare admin". Never present an idea as promising without the signal that makes it so.

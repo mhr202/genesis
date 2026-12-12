@@ -62,7 +62,12 @@ What to check:
   with a source.
 - `candidates.json` holds 10 to 15 ideas, and every one cites signal ids. If you ask Atlas to add an idea with no
   signal, `record_candidates` refuses it.
-- `shortlist.md` ranks at most five kept ideas, with scores out of 25, and says why each cut one was cut.
+- Answering "income within 30 days", part time and "Nobody yet" for reach gives a conflict warning before any research,
+  naming the 30-day timeline as the constraint to relax.
+- Ideas that break the profile are listed as filtered with a reason. Each remaining idea has an "Incumbent (cN)" finding.
+- `shortlist.md` has up to three finalists, scored out of 100, at most one per signal type, and says why every other
+  idea did not make it. The chat names ideas by title, without ids.
+- If nothing fits, the final message starts with "Nothing fits".
 - With validation on, each of the top three gets its own `validation-report.md`, and `comparison.md` recommends one.
 - `node scripts/discover-benchmark.js` lists the run, its signals and its validated ideas.
 
