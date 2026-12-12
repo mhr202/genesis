@@ -45,6 +45,11 @@ What to check:
   research method.
 - `company/ventures/<venture>/validation-report.md` exists, and every claim in it cites a finding id or says
   "unsupported".
+- `substitution/attempt.md` exists and was made from the core job alone, and the report's "Could AI replace this?"
+  section gives the result, the outcomes compared, the protection (or the reason it doesn't apply) and a recheck date
+  90 days on. If the result is "replaced", a PROCEED decision names what the attempt failed to do.
+- `verdict-card.svg` is in the venture's folder (and `verdict-card.png` if `rsvg-convert` is installed). It shows the
+  verdict, the score and the findings counts, and the chat summary ends with its path.
 - `/genesis:status` shows validate mode, the number of findings and the report's path.
 - Choose **Build it**: the same venture switches to build mode and continues at strategy without redoing research.
 

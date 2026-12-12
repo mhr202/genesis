@@ -22,7 +22,7 @@ Install it from a Code chat in the Claude desktop app, or from `claude` in a ter
   sending email, taking a payment, spending money) waits for your approval in the chat; some actions are refused
   outright; and business agents cannot write outside the venture's folder. The hooks do nothing in a project
   until Genesis has been started there.
-- **Nine agents and four skills** (start, validate, discover and status), and the research method the agents follow.
+- **Ten agents and four skills** (start, validate, discover and status), and the research method the agents follow.
 
 ## What it sends or fetches
 

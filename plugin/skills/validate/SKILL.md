@@ -18,12 +18,12 @@ leaves this machine is web research.
 ## Ground rules
 - **Ground every date.** Call `ping` first and read `today`. Put `Today is <today>` in the first line of every
   subagent prompt. Anything time-bound (laws, prices, market sizes) is unverified until a finding with a source says so.
-- **Hand off, don't do.** Research, critique, scoring and the decision are done by the `research`, `critic`,
-  `evaluator` and `decision` agents (in a plugin install they are listed as `genesis:research` and so on; use the name
+- **Hand off, don't do.** Research, the substitution test, critique, scoring and the decision are done by the
+  `research`, `substitution`, `critic`, `evaluator` and `decision` agents (in a plugin install they are listed as `genesis:research` and so on; use the name
   exactly as listed). Never record a finding, critique, score or decision yourself.
-- **Pass the method.** Call `research_method` once. Paste the whole method, word for word, not a summary, into every research and critic prompt,
-  introduced as: "This is the research method. Where your instructions mention docs/methods/research.md, they mean
-  this."
+- **Pass the method.** Call `research_method` once. Paste the whole method, word for word, not a summary, into every
+  research and critic prompt, introduced as: "This is the research method. Where your instructions mention
+  docs/methods/research.md, they mean this."
 - **Evidence only.** Every claim in the report cites a finding id, or is marked **unsupported**. Never fill a gap
   from memory, and never present an estimate as a finding.
 - **Narrate.** `post_feed` (agent `atlas`) at each step, one or two concrete sentences, and say the same in the chat.
@@ -72,9 +72,42 @@ folder, and what to send back (the method's decision summary). Research agents n
 Then write `<venture>/research.md` from `list_research`: findings grouped by brief question, each with its event id,
 status, confidence and source link.
 
+## 2b. Substitution test: could a buyer just ask a general AI assistant?
+Two launches of the `substitution` agent, so the attempt is made blind and the comparison is made after.
+
+1. **Write the core job.** One or two sentences: the job the buyer hires this product to do, in the buyer's words.
+   No product name, no price, no pitch, no findings. For example "Find the riskiest clauses in my commercial lease
+   and explain each in plain words", not "LeaseGuard, AI lease review for landlords at $99".
+2. **The attempt (first launch).** The prompt holds only the `Today is` line, the core job, the venture folder and
+   these limits: act as a buyer with a general AI assistant and ordinary tools (web search and fetch); make **one**
+   attempt; use at most 8 searches or fetches; keep the result under 800 words; save it to
+   `<venture>/substitution/attempt.md`, starting with the job, the date and the steps taken; record nothing. If the
+   job works on the buyer's own material (their contract, their data, their site), tell it to use a realistic public
+   sample of that material and name it in the file; the buyer's private copy is a protection to weigh later, not a
+   reason to skip the attempt. If the
+   job is not information work (a physical service, a licensed act, something done in person), say so in the file in
+   one line and stop.
+3. **The comparison (second launch, a fresh agent).** Read `substitution/attempt.md` yourself. Write three to five
+   **outcomes a buyer would care about** (for example "every clause that shifts repair costs to the tenant is found",
+   "the explanation says what to ask the landlord to change") and, for each, what the product promises, taken from
+   `plan.md` and the brief. The prompt holds: the `Today is` line, the core job, the attempt's full text, and those
+   outcomes with the promises. It asks the agent to judge each outcome (`attempt`, `product` or `tie`) and to record
+   **one** result with `record_substitution`:
+   - **replaced:** the attempt matches the product on most of what buyers care about;
+   - **squeezed:** the attempt does part of the job;
+   - **safe:** the product clearly wins;
+   - **not_applicable:** not information work, with the reason.
+
+   For squeezed and safe it must name what protects the product (`private_data`, `real_actions`, `accountability`,
+   `existing_workflow` or `audience`) and say how it applies here. A better interface does not count. The server
+   checks the result against the comparison and stamps today and a recheck date 90 days later.
+
+Post the result and the recheck date to the feed.
+
 ## 3. Critique
 One `critic` agent. Its prompt: the `Today is` line, the method, the idea, the brief, and an instruction to read the
-findings with `list_research`. Never give it scores or anyone's conclusion. In deep mode, also ask it to check
+findings with `list_research` and the substitution test with `list_substitution`, and to challenge both: is the
+attempt a fair test, and does the named protection hold? Never give it scores or anyone's conclusion. In deep mode, also ask it to check
 whether the sources for each question are really independent.
 
 ## 4. Score
@@ -83,29 +116,41 @@ finding ids. The evaluator scores from the findings alone and cannot read the cr
 deliberate. The decision agent weighs the two.
 
 ## 5. Decide
-One `decision` agent → `record_decision`. Tell it to read the findings, the critique and the evaluation, and that
-the evaluator did not see the critique, so it must weigh the critic's challenges itself. In this flow the decision
-is the answer. Do not reshape the idea or start
-another venture.
+One `decision` agent → `record_decision`. Tell it to read the findings, the critique, the evaluation and the
+substitution test (`list_substitution`), and that the evaluator did not see the critique, so it must weigh the
+critic's challenges itself. If the substitution test says **replaced**, the server refuses PROCEED unless
+`substitution_gap` names what the attempt failed to do that buyers need. In this flow the decision is the answer. Do
+not reshape the idea or start another venture.
 
 ## 6. Report
-Write `<venture>/validation-report.md`, plain and short, using `list_research`, `list_critiques`,
-`list_evaluations` and `list_decisions`:
+Write `<venture>/validation-report.md`, plain and short, using `list_research`, `list_substitution`,
+`list_critiques`, `list_evaluations` and `list_decisions`:
 
 1. **Verdict**: PROCEED, VALIDATE CHEAPLY, PIVOT or REJECT, and why in one or two sentences.
 2. **Scorecard**: the 13 criteria as a table: score out of 5, a one-line reason, the finding ids.
 3. **Strongest evidence for** and **strongest evidence against**: three to five each, every one with its source
    link and finding id.
-4. **What the critic challenged**, and how the decision answered it.
-5. **Contradictions** between sources.
-6. **Still unknown**: each open question with the cheapest way to settle it. Prefer tests the agents can run
+4. **Could AI replace this?** The substitution result (replaced, squeezed, safe or not applicable) in one sentence;
+   the job as tested; the outcomes table (outcome, the product's promise, what the attempt did, who won); what
+   protects the product and why, or for not applicable the reason; a link to [the attempt](substitution/attempt.md);
+   the test date and the recheck date. If the decision is PROCEED after replaced, quote its `substitution_gap`.
+5. **What the critic challenged**, and how the decision answered it.
+6. **Contradictions** between sources.
+7. **Still unknown**: each open question with the cheapest way to settle it. Prefer tests the agents can run
    themselves, such as a landing page with a deposit button or a price test, over homework for the founder.
-7. **If you build it**: the segment, offer, price range and first channel the evidence supports, labelled as
+8. **If you build it**: the segment, offer, price range and first channel the evidence supports, labelled as
    suggestions.
-8. **Sources**: every source cited, with its date.
+9. **Sources**: every source cited, with its date.
 
-Header: the idea, `today`, depth, and the number of findings. Then in the chat, give the verdict, a five-line
-summary and the report's path.
+Header: the idea, `today`, depth, and the number of findings.
+
+Then call `render_verdict_card`. It draws a 1200x630 card from the record alone: the idea, the verdict, the score,
+the findings with and without sources, the substitution result, and for an idea from `/genesis:discover` the founder
+fit and goal math. It writes `<venture>/verdict-card.svg`, plus a PNG when `rsvg-convert` is installed. The card stays
+on this machine.
+
+In the chat, give the verdict, a five-line summary and the report's path, and **end with the card's path** (the PNG's
+if there is one, else the SVG's). If there is no PNG, add one line on how to get one, from `png_options`.
 
 ## 7. Next
 Ask **one AskUserQuestion** (header "Next"):

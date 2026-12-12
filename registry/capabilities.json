@@ -182,5 +182,17 @@
       "industry rules",
       "can-spam"
     ]
+  },
+  "substitution-test": {
+    "label": "Testing whether a general AI assistant can already do a product's core job",
+    "keywords": [
+      "substitution",
+      "replace",
+      "general assistant",
+      "chatgpt",
+      "diy",
+      "do it yourself",
+      "ai replace"
+    ]
   }
 }

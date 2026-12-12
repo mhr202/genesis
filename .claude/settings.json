@@ -18,6 +18,8 @@
       "mcp__genesis-actions__research_method",
       "mcp__genesis-actions__record_candidates",
       "mcp__genesis-actions__record_profile",
+      "mcp__genesis-actions__list_substitution",
+      "mcp__genesis-actions__render_verdict_card",
       "mcp__genesis-actions__list_candidates",
       "mcp__genesis-actions__readiness",
       "mcp__genesis-actions__grounding_check",

@@ -109,9 +109,9 @@ describe("1. frontmatter parser", () => {
 
 describe("2. the shipped catalog", () => {
   const reg = loadRegistry();
-  test("loads with zero validation problems: 9 active core roles, 5 staged specialists, 7 skills", () => {
+  test("loads with zero validation problems: 10 active core roles, 5 staged specialists, 7 skills", () => {
     assert.deepEqual(reg.problems, []);
-    assert.equal(reg.roles.filter((r) => r.activation === "active").length, 9);
+    assert.equal(reg.roles.filter((r) => r.activation === "active").length, 10);
     const staged = reg.roles.filter((r) => r.activation === "staged");
     assert.deepEqual(staged.map((r) => r.id).sort(), ["cloud-infrastructure-specialist", "payments-specialist", "regulatory-research-specialist", "security-reviewer", "ux-accessibility-reviewer"]);
     assert.ok(staged.every((r) => r.specialist && r.status === "approved"));

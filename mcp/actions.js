@@ -20,6 +20,8 @@ import * as M from "./messaging.js";
 import * as T from "./transport.js";
 import * as C from "./collaboration.js";
 import * as D from "./discovery.js";
+import * as VC from "./verdict-card.js";
+import { execFile } from "node:child_process";
 import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
 
 import { STATE, COMPANY, STORE_FILE, GATES_FILE, METHODS_DIR } from "./paths.js";
@@ -44,6 +46,8 @@ export const MODES = {
   record_sends: "simulated",                              // bookkeeping of sends the Gmail connector already made
   record_candidates: "simulated",                         // the discovery shortlist; records only
   record_profile: "simulated",                            // the founder profile for discovery; records only
+  record_substitution: "simulated",                       // the substitution test's verdict; records only
+  render_verdict_card: "test",                            // writes an image into the venture folder; uploads nothing
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",                              // a bookkeeping claim, not an execution
   record_evaluation: "simulated",                          // scoring, no external calls
@@ -116,8 +120,8 @@ const ensureVentureDir = (id) => { if (SESSION_ID) fs.mkdirSync(ventureDir(id), 
 
 const text = (s) => ({ content: [{ type: "text", text: typeof s === "string" ? s : JSON.stringify(s) }] });
 const errorResult = (s) => ({ ...text(s), isError: true });
-const AGENT_NAMES = ["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision"];
-const AGENT = z.enum(["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision"]).optional()
+const AGENT_NAMES = ["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision", "substitution"];
+const AGENT = z.enum(["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision", "substitution"]).optional()
   .describe("Which agent is acting (recorded as a claim; authoritative attribution comes from Claude Code hooks)");
 const KEY_REQUIRED = z.string().min(8).max(200)
   .describe("Idempotency key: a unique string you generate for this exact request (e.g. 'send-<recipient>-<date>-1'). Reuse the SAME key if you retry; a different key means a new, separate action.");
@@ -379,7 +383,7 @@ server.registerTool("venture_status", {
   const ev = store.events({ sprintId: id, limit: 100_000 });
   const done = (a) => ev.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
   const decision = done("record_decision").at(-1);
-  const stages = [["research", "record_research"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
+  const stages = [["research", "record_research"], ["substitution test", "record_substitution"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
   const reached = stages.filter(([, a]) => done(a).length).map(([n]) => n);
   const p = store.projection({ sprintId: id });
   const sum = (o) => Object.values(o ?? {}).reduce((t, v) => t + (typeof v === "number" ? v : sum(v)), 0);
@@ -388,6 +392,7 @@ server.registerTool("venture_status", {
     venture: id, ...ventureSettings(id),
     stage: reached.at(-1) ?? "started", stages_done: reached,
     research_findings: done("record_research").length,
+    substitution: (() => { const r = done("record_substitution").at(-1)?.payload?.result; return r ? { result: r.result, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: today() >= r.recheck_on } : null; })(),
     discovery: (() => { const c = done("record_candidates").at(-1)?.payload?.result; return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [] } : null; })(),
     validation_report: fs.existsSync(path.join(ventureDir(id), "validation-report.md")) ? shownDir(path.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
@@ -479,6 +484,114 @@ server.registerTool("list_candidates", {
   const r = e.payload?.result ?? {};
   return text({ sprint_id: sid, stage: r.stage, recorded_at: e.ts, profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null, screen_weights: r.screen_weights ?? null, kept: r.kept ?? [], generic_flags: r.generic_flags ?? [], candidates: r.candidates ?? [] });
 });
+
+// ---------- substitution test: could a buyer just ask a general AI assistant to do this? ----------
+// The substitution agent gets only the core job (no pitch, no findings), makes one small attempt with ordinary tools,
+// saves it to <venture>/substitution/attempt.md, then (in a second launch) compares it with what the product promises.
+const SUB_RESULTS = ["replaced", "squeezed", "safe", "not_applicable"];
+const PROTECTIONS = ["private_data", "real_actions", "accountability", "existing_workflow", "audience"];
+// "A better interface" is not a protection: a general assistant's interface improves every month.
+const INTERFACE_ONLY = /\b(better|nicer|cleaner|simpler|easier|friendlier|prettier) (interface|ui|ux|design|experience)\b|\buser[- ]friendly\b|\beasier to use\b|\bmore intuitive\b/i;
+const RECHECK_DAYS = 90;
+const addDays = (ymd, n) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const latestSubstitution = (sid) => store.events({ sprintId: sid, limit: 100_000 })
+  .filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_substitution" && e.lifecycle === "succeeded").at(-1) ?? null;
+const OUTCOME_ROW = z.object({
+  outcome: z.string().min(3).max(160).describe("something the buyer cares about, e.g. 'a list of the 10 riskiest clauses'"),
+  product_promise: z.string().min(3).max(300), attempt_result: z.string().min(3).max(300),
+  winner: z.enum(["attempt", "product", "tie"]), note: z.string().max(300).optional(),
+});
+server.registerTool("record_substitution", {
+  description: "Substitution agent only. Record the substitution test for this venture: could a buyer get the core job done by asking a general AI assistant? result is replaced (the attempt matches the product on what buyers care about), squeezed (the attempt does part of it), safe (the product clearly wins), or not_applicable (not information work; say why). Needs the saved attempt at <venture>/substitution/attempt.md and 3 to 5 outcomes compared. squeezed and safe must name what protects the product: private_data, real_actions, accountability, existing_workflow or audience; a better interface does not count. The server stamps today and a recheck date 90 days later.",
+  inputSchema: { agent: AGENT, job: z.string().min(10).max(400).describe("the core job exactly as the agent was given it"),
+    result: z.enum(SUB_RESULTS), outcomes: z.array(OUTCOME_ROW).max(5).default([]),
+    protections: z.array(z.enum(PROTECTIONS)).max(5).default([]), protection_reason: z.string().max(600).optional(),
+    not_applicable_reason: z.string().max(400).optional(), summary: z.string().min(10).max(600), idempotency_key: KEY_REQUIRED },
+}, async (args) => act({ name: "record_substitution", args, execute: () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const errs = [];
+  const n = args.outcomes.length;
+  if (args.result === "not_applicable") {
+    if (!args.not_applicable_reason || args.not_applicable_reason.length < 20) errs.push("not_applicable needs not_applicable_reason (at least 20 characters) saying why this is not information work");
+  } else {
+    if (n < 3) errs.push(`compare at least 3 outcomes a buyer cares about (got ${n})`);
+    const p = args.outcomes.filter((o) => o.winner === "product").length, a = args.outcomes.filter((o) => o.winner === "attempt").length;
+    if (args.result === "replaced" && p > Math.floor(n / 3)) errs.push(`replaced, but the product wins ${p} of ${n} outcomes; that is squeezed or safe`);
+    if (args.result === "safe" && (a > 0 || p < n - 1)) errs.push(`safe, but the product wins only ${p} of ${n} outcomes (the attempt wins ${a}); that is squeezed`);
+    if (args.result === "squeezed" && (p === 0 || p === n)) errs.push(`squeezed means the attempt does part of the job, but the product wins ${p} of ${n} outcomes`);
+    if (["squeezed", "safe"].includes(args.result)) {
+      if (!args.protections.length) errs.push(`${args.result} must name what protects the product: one or more of ${PROTECTIONS.join(", ")}`);
+      if (!args.protection_reason || args.protection_reason.length < 30) errs.push("protection_reason (at least 30 characters) must say how that protection applies here");
+      else if (INTERFACE_ONLY.test(args.protection_reason)) errs.push("a better interface is not a protection: name the private data, real actions, accountability, existing workflow or audience");
+    }
+  }
+  const attemptFile = path.join(ventureDir(id), "substitution", "attempt.md");
+  let attempt = null;
+  try {
+    const st = fs.lstatSync(attemptFile);
+    if (!st.isFile()) throw new Error("not a file");
+    const body = fs.readFileSync(attemptFile, "utf8");
+    attempt = { path: shownDir(attemptFile), sha256: sha256(body), words: body.split(/\s+/).filter(Boolean).length };
+    if (body.length > 40_000) errs.push(`the attempt is ${body.length} characters; keep it small (under 40,000) so the test stays cheap`);
+  } catch { errs.push(`no attempt saved at ${shownDir(attemptFile)}; the agent saves its attempt there before recording`); }
+  if (errs.length) throw new Error(`INVALID substitution test (nothing recorded): ${errs.join("; ")}`);
+  const t = today();
+  return { result: { result: args.result, tested_on: t, recheck_on: addDays(t, RECHECK_DAYS), attempt,
+    product_wins: args.outcomes.filter((o) => o.winner === "product").length, outcomes_compared: n, protections: args.protections },
+    request_echo: { job: args.job, result: args.result, outcomes: args.outcomes, protections: args.protections, protection_reason: args.protection_reason ?? null, not_applicable_reason: args.not_applicable_reason ?? null, summary: args.summary } };
+} }));
+
+server.registerTool("list_substitution", {
+  description: "Read-only. The latest substitution test of this venture (or a given venture id): could a buyer just ask a general AI assistant to do this? Result, the outcomes compared, what protects the product, the saved attempt, the test date and the recheck date (and whether it is due).",
+  inputSchema: { sprint_id: z.string().optional() },
+}, async ({ sprint_id }) => {
+  const sid = sprint_id ?? sprint();
+  const e = sid ? latestSubstitution(sid) : null;
+  if (!e) return text({ sprint_id: sid ?? null, substitution: null, note: "no substitution test recorded for this venture" });
+  const r = e.payload?.result ?? {}, q = e.payload?.request_echo ?? {};
+  return text({ sprint_id: sid, event_id: e.id, recorded_by: r.authorized_by?.agent_type ?? "unattributed", ...q, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: r.recheck_on ? today() >= r.recheck_on : null, attempt: r.attempt ?? null });
+});
+
+// ---------- the verdict card (ADR-016) ----------
+// One 1200x630 image summing up a validation, drawn from recorded data with no model call. The SVG is self-contained
+// (system fonts, no external references). A PNG is made only when rsvg-convert is installed; it runs as a separate
+// program with fixed arguments and no shell, so Genesis gains no dependency. Nothing is uploaded.
+const RSVG = ["rsvg-convert", "/opt/homebrew/bin/rsvg-convert", "/usr/local/bin/rsvg-convert", "/usr/bin/rsvg-convert"];
+const toPng = (svgFile, pngFile) => new Promise((resolve) => {
+  if (process.env.GENESIS_PNG === "off") return resolve({ png: false, why: "turned off (GENESIS_PNG=off)" });
+  const tryAt = (i) => {
+    if (i >= RSVG.length) return resolve({ png: false, why: "rsvg-convert is not installed" });
+    execFile(RSVG[i], ["-w", String(VC.W), "-h", String(VC.H), "-o", pngFile, svgFile], { timeout: 15_000 }, (err) => {
+      if (err && err.code === "ENOENT") return tryAt(i + 1);
+      if (err) return resolve({ png: false, why: `rsvg-convert failed: ${String(err.message).slice(0, 160)}` });
+      resolve({ png: true });
+    });
+  };
+  tryAt(0);
+});
+const PNG_OPTIONS = [
+  "Install librsvg once (macOS: brew install librsvg; Debian/Ubuntu: sudo apt install librsvg2-bin) and render the card again: Genesis then writes the PNG itself.",
+  "Open the SVG in any browser and take a screenshot, or export it from an image editor.",
+  "Use the SVG directly: most sites and chat apps that accept images take it, though some social sites want PNG.",
+];
+server.registerTool("render_verdict_card", {
+  description: "Atlas only. Draw the verdict card for this venture: a 1200x630 image of the idea, the verdict, the score, the findings (with sources and unsupported), the substitution result, and for an idea from /genesis:discover the founder fit and goal math. Built from recorded data, no model call. Writes <venture>/verdict-card.svg, and verdict-card.png when rsvg-convert is installed. Stays on this machine; nothing is uploaded.",
+  inputSchema: { agent: AGENT, idempotency_key: KEY_REQUIRED },
+}, async (args) => act({ name: "render_verdict_card", args, execute: async () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const data = VC.cardDataForVenture(store, id, today());
+  const svg = VC.renderVerdictCard(data);
+  const dir = ventureDir(id); fs.mkdirSync(dir, { recursive: true });
+  const svgFile = path.join(dir, "verdict-card.svg"), pngFile = path.join(dir, "verdict-card.png");
+  const tmp = `${svgFile}.${process.pid}.tmp`; fs.writeFileSync(tmp, svg); fs.renameSync(tmp, svgFile);
+  const png = await toPng(svgFile, pngFile);
+  if (!png.png) try { fs.unlinkSync(pngFile); } catch { /* none */ }
+  return { result: { svg: shownDir(svgFile), png: png.png ? shownDir(pngFile) : null, png_note: png.png ? null : png.why, png_options: png.png ? undefined : PNG_OPTIONS,
+    card: { verdict: data.verdict, score: data.score, findings: data.findings, sourced: data.sourced, unsupported: data.unsupported, lines: data.lines.map((l) => l.text) }, uploaded: false },
+    artifact_hash: sha256(svg) };
+} }));
 
 server.registerTool("use_venture", {
   description: "Bind THIS chat to an existing venture by its sprint id (see list_ventures), to continue it in a new chat.",
@@ -754,13 +867,14 @@ server.registerTool("record_critique", {
   if (errors.length) throw new Error(`INVALID critique: ${errors.join("; ")}`);
   const activeSprint = sprint();
   if (!activeSprint) throw new Error("no active sprint — call begin_sprint before record_critique");
-  // Validate evidence_refs point to real research findings in this sprint
+  // Validate evidence_refs point to real research findings in this sprint, or to its substitution test (ADR-015),
+  // which the critic is asked to challenge too.
   const allResearch = store.events({ sprintId: activeSprint, limit: 100_000 })
-    .filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded")
+    .filter((e) => e.kind === "action" && ["record_research", "record_substitution"].includes(e.action) && e.lifecycle === "succeeded")
     .map((e) => e.id);
   const citedRefs = args.challenges.map((ch) => ch.evidence_ref).filter((r) => r);
   const unknown = citedRefs.filter((r) => !allResearch.includes(r));
-  if (unknown.length) throw new Error(`INVALID critique: unknown research event IDs: ${unknown.join(", ")} — use list_research to verify event IDs`);
+  if (unknown.length) throw new Error(`INVALID critique: unknown event IDs: ${unknown.join(", ")} — cite research findings (list_research) or the substitution test (list_substitution) of this venture`);
   const byDimension = {};
   for (const ch of args.challenges) byDimension[ch.dimension] = (byDimension[ch.dimension] ?? 0) + 1;
   return {
@@ -808,6 +922,7 @@ server.registerTool("record_decision", {
     evaluation_ref: z.string().min(1).describe("Event ID of the record_evaluation event this decision synthesizes — required"),
     critique_ref: z.string().min(1).describe("Event ID of the record_critique event this decision synthesizes — required"),
     validation_experiments: z.array(VALIDATION_EXPERIMENT_SCHEMA).optional().describe("Required when outcome=VALIDATE CHEAPLY"),
+    substitution_gap: z.string().max(600).optional().describe("Required for PROCEED when the substitution test says replaced: what the general-assistant attempt failed to do that buyers need"),
     idempotency_key: KEY_REQUIRED,
   },
 }, async (args) => act({ name: "record_decision", args, execute: () => {
@@ -825,6 +940,11 @@ server.registerTool("record_decision", {
   const critIds = critEvents.map((e) => e.id);
   if (!evalIds.includes(args.evaluation_ref)) throw new Error(`INVALID decision: evaluation_ref ${args.evaluation_ref} not found in this sprint — use list_evaluations to verify`);
   if (!critIds.includes(args.critique_ref)) throw new Error(`INVALID decision: critique_ref ${args.critique_ref} not found in this sprint — use list_critiques to verify`);
+  // Substitution test: if a general AI assistant can already do the job, PROCEED has to say what it cannot do.
+  const sub = latestSubstitution(activeSprint);
+  const subResult = sub?.payload?.result?.result ?? null;
+  if (subResult === "replaced" && args.outcome === "PROCEED" && !(args.substitution_gap && args.substitution_gap.trim().length >= 30))
+    throw new Error(`INVALID decision: the substitution test (${sub.id}) found a general AI assistant can do this job (replaced). PROCEED must name, in substitution_gap (at least 30 characters), what the attempt failed to do that buyers need; otherwise choose VALIDATE CHEAPLY, PIVOT or REJECT`);
   // PROCEED-after-REJECT guard: if this sprint already has a REJECT decision, a new PROCEED
   // requires that a new record_evaluation was recorded AFTER the last REJECT event.
   // This prevents trivially overriding a rejection without re-evaluating the opportunity.

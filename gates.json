@@ -20,6 +20,9 @@
   "research_method": "auto",
   "record_candidates": "auto",
   "record_profile": "auto",
+  "record_substitution": "auto",
+  "list_substitution": "auto",
+  "render_verdict_card": "auto",
   "list_candidates": "auto",
   "readiness": "auto",
   "send_email_batch": "gated",
@@ -273,6 +276,12 @@
       "atlas"
     ],
     "record_profile": [
+      "atlas"
+    ],
+    "record_substitution": [
+      "substitution"
+    ],
+    "render_verdict_card": [
       "atlas"
     ],
     "record_sends": [

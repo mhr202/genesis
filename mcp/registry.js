@@ -46,6 +46,8 @@ export const KNOWN_TOOLS = new Set([
   "mcp__genesis-actions__charge_customer",
   "mcp__genesis-actions__record_research", "mcp__genesis-actions__record_evaluation",
   "mcp__genesis-actions__record_critique", "mcp__genesis-actions__record_decision",
+  // The substitution test (ADR-015): the substitution agent records it; the critic and decision agents read it.
+  "mcp__genesis-actions__record_substitution", "mcp__genesis-actions__list_substitution",
   // Phase 4.2: role agents may *request* a specialist. Review/activate/cancel/retire/list/get are Atlas-only
   // via gates.json and are deliberately absent here, so no definition can list them.
   "mcp__genesis-actions__request_specialist",

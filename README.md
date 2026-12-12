@@ -8,7 +8,7 @@ Genesis is a [Claude Code](https://docs.claude.com/en/docs/claude-code) plugin. 
 /genesis:start a weekly bookkeeping checklist service for Etsy sellers
 ```
 
-Atlas, the orchestrator, hands the work to nine role agents. They research the idea, challenge it, score it and
+Atlas, the orchestrator, hands the work to ten role agents. They research the idea, challenge it, score it and
 decide how to shape it. Then they build the offer: a sample of the product, a landing page with a price and a pay
 button, and a batch of reviewed outreach emails. Success is measured by someone actually paying.
 
@@ -59,7 +59,7 @@ To update later: `claude plugin marketplace update genesis`. To remove: `claude 
 | Command | What it does |
 |---|---|
 | `/genesis:start <idea>` | Starts a venture from one sentence and runs it to a first sale |
-| `/genesis:validate <idea>` | Researches an idea and decides whether it's worth building, without building anything: findings with sources, an independent critique, a 13-criteria score, a verdict, and a report in the venture's folder. Choose **quick** (about 10 to 15 findings) or **deep** (25 to 40, every question checked against two independent sources). Afterwards you can build it, dig deeper on one question, or compare it with other ideas you've validated |
+| `/genesis:validate <idea>` | Researches an idea and decides whether it's worth building, without building anything: findings with sources, a substitution test (could a buyer just ask a general AI assistant to do this?), an independent critique, a 13-criteria score, a verdict, and a report in the venture's folder. Choose **quick** (about 10 to 15 findings) or **deep** (25 to 40, every question checked against two independent sources). It ends with a shareable verdict card, a 1200x630 image in the venture's folder (SVG, plus PNG if `rsvg-convert` is installed), which never leaves your machine. Afterwards you can build it, dig deeper on one question, or compare it with other ideas you've validated |
 | `/genesis:discover [about you]` | For when you have no idea. Asks about your commitment (side hustle, part-time or full time), whether you want a business or an open-source project, how much you'll invest, your goal, field, reach, customers and risk. Ideas over your budget or hours, or of the wrong kind, are refused by the server, and the screen is weighted to your profile. Then it finds signals (what people already pay for, deadlines that force them to act, public requests), turns them into 10 to 15 ideas that each cite a signal, screens them, validates the top three and compares them. Choose **shortlist only** to stop at the ranked shortlist, at about a third of the cost |
 | `/genesis:status` | Shows where the venture stands: stage, decision, page, emails, spend, revenue, approvals waiting, log health |
 
@@ -116,7 +116,7 @@ The plugin in [plugin/](plugin) is generated from the sources in this repository
 | Piece | Source |
 |---|---|
 | `/genesis:start` and `/genesis:status` | `.claude/skills/genesis/`, `.claude/skills/genesis-status/` |
-| The nine role agents | `.claude/agents/*.md` |
+| The ten role agents | `.claude/agents/*.md` |
 | The tools the agents act through (an MCP server) | `mcp/actions.js` |
 | Trust levels | `gates.json` |
 | The gate, the write guard and the logging hooks | `.claude/hooks/*.js` |

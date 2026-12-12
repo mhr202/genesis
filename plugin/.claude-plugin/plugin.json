@@ -1,6 +1,6 @@
 {
   "name": "genesis",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Build and sell a business from one sentence with a team of AI agents that cannot go rogue: every action that leaves your machine waits for your approval, spending has a cap, and everything is kept in a tamper-evident log.",
   "author": {
     "name": "mhr202"

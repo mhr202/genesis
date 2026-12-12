@@ -22882,8 +22882,8 @@ var Store = class {
     const all = sprintId ? whole.filter((e) => e.sprint_id === sprintId) : whole;
     const latestVerification = /* @__PURE__ */ new Map();
     for (const ev of all) if (ev.kind === "verification") latestVerification.set(ev.causation_id, ev.verification);
-    const money = () => Object.fromEntries(MODES.map((m) => [m, Object.fromEntries(VERIFICATIONS.map((v) => [v, 0]))]));
-    const revenueC = money(), spendC = money();
+    const money2 = () => Object.fromEntries(MODES.map((m) => [m, Object.fromEntries(VERIFICATIONS.map((v) => [v, 0]))]));
+    const revenueC = money2(), spendC = money2();
     const customers = { simulated: /* @__PURE__ */ new Set(), test: /* @__PURE__ */ new Set(), live: /* @__PURE__ */ new Set() };
     const explain = { revenue: [], spend: [] };
     for (const ev of all) {
@@ -23126,6 +23126,9 @@ var KNOWN_TOOLS = /* @__PURE__ */ new Set([
   "mcp__genesis-actions__record_evaluation",
   "mcp__genesis-actions__record_critique",
   "mcp__genesis-actions__record_decision",
+  // The substitution test (ADR-015): the substitution agent records it; the critic and decision agents read it.
+  "mcp__genesis-actions__record_substitution",
+  "mcp__genesis-actions__list_substitution",
   // Phase 4.2: role agents may *request* a specialist. Review/activate/cancel/retire/list/get are Atlas-only
   // via gates.json and are deliberately absent here, so no definition can list them.
   "mcp__genesis-actions__request_specialist",
@@ -26753,6 +26756,185 @@ function checkCandidates({ stage, candidates }, findings, profile = null) {
   return { errors, candidates: out, weights };
 }
 
+// mcp/verdict-card.js
+var REPO = "github.com/mhr202/genesis";
+var W = 1200;
+var H = 630;
+var T = {
+  bg0: "#070B19",
+  bg1: "#11183A",
+  ink: "#F8FAFC",
+  muted: "#94A3B8",
+  faint: "#334155",
+  track: "#1E2748",
+  font: "'Inter','SF Pro Display','Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif"
+};
+var VERDICTS2 = {
+  "PROCEED": { color: "#22C55E", light: "#86EFAC", label: "PROCEED", icon: "check" },
+  "VALIDATE CHEAPLY": { color: "#F59E0B", light: "#FCD34D", label: "VALIDATE CHEAPLY", icon: "flask" },
+  "PIVOT": { color: "#A78BFA", light: "#DDD6FE", label: "PIVOT", icon: "turn" },
+  "REJECT": { color: "#F43F5E", light: "#FDA4AF", label: "REJECT", icon: "cross" },
+  null: { color: "#64748B", light: "#CBD5E1", label: "NO VERDICT YET", icon: "dots" }
+};
+var SUBSTITUTION_WORDS = { replaced: "Replaced", squeezed: "Squeezed", safe: "Safe", not_applicable: "Not applicable" };
+var PROTECTION_WORDS = { private_data: "private data", real_actions: "real actions", accountability: "accountability", existing_workflow: "workflow", audience: "audience" };
+var esc2 = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+var charW = (ch) => /[MW@%]/.test(ch) ? 0.86 : /[A-Z0-9$#&]/.test(ch) ? 0.66 : /[il.,'|:;!]/.test(ch) ? 0.3 : ch === " " ? 0.3 : 0.56;
+var textWidth = (s, size) => [...s].reduce((t, c) => t + charW(c), 0) * size;
+function fitLine(text2, maxWidth, size) {
+  const s = String(text2).replace(/\s+/g, " ").trim();
+  if (textWidth(s, size) <= maxWidth) return s;
+  const words = s.split(" ");
+  let out = "";
+  for (const w of words) {
+    const next = out ? `${out} ${w}` : w;
+    if (textWidth(`${next}\u2026`, size) > maxWidth) break;
+    out = next;
+  }
+  if (!out) {
+    out = "";
+    for (const c of s) {
+      if (textWidth(`${out}${c}\u2026`, size) > maxWidth) break;
+      out += c;
+    }
+  }
+  return `${out.replace(/[\s,;:.-]+$/, "")}\u2026`;
+}
+var money = (s) => {
+  const m = /\$\s?([\d,]+(?:\.\d+)?)\s*(k)?/i.exec(String(s ?? ""));
+  if (!m) return null;
+  return Number(m[1].replace(/,/g, "")) * (m[2] ? 1e3 : 1);
+};
+var period = (s) => /\b(a|per|each|\/)\s?(month|mo)\b|monthly|\/mo\b/i.test(s) ? "month" : /\b(a|per|each|\/)\s?(year|yr)\b|annual|yearly|\/yr\b/i.test(s) ? "year" : "once";
+var fmt$ = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+function goalMath(incomeGoal, price) {
+  const g = money(incomeGoal), p = money(price);
+  if (!g || !p || period(incomeGoal) !== "month") return null;
+  const per = period(price);
+  if (per === "month") return `${Math.ceil(g / p)} customers at ${fmt$(p)}/mo reach your ${fmt$(g)}/mo goal`;
+  if (per === "year") return `${Math.ceil(g / (p / 12))} customers at ${fmt$(p)}/yr reach your ${fmt$(g)}/mo goal`;
+  return `${Math.ceil(g / p)} sales a month at ${fmt$(p)} reach your ${fmt$(g)}/mo goal`;
+}
+var localYmd = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+function collectCardData({ events, today: today2, candidate = null, profile = null }) {
+  const ok = (a) => events.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
+  const start = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload ?? {};
+  const decision = ok("record_decision").at(-1), evaluation = ok("record_evaluation").at(-1), sub = ok("record_substitution").at(-1);
+  const findings = ok("record_research");
+  const sourced = findings.filter((e) => (e.evidence ?? []).some((x) => x.type === "source")).length;
+  const unsupported = findings.filter((e) => ["unsupported", "unknown"].includes(e.payload?.request_echo?.status)).length;
+  const lines = [];
+  if (sub) {
+    const r = sub.payload?.result?.result, q = sub.payload?.request_echo ?? {};
+    const prot = (q.protections ?? []).map((p) => PROTECTION_WORDS[p] ?? p);
+    const tail = r === "replaced" ? "a general AI assistant does this job" : r === "not_applicable" ? "not information work" : prot.length ? `protected by ${prot.join(" + ")}` : "";
+    lines.push({ kind: "substitution", tone: r === "replaced" ? "bad" : r === "safe" ? "good" : r === "squeezed" ? "warn" : "neutral", text: `Could AI replace it? ${SUBSTITUTION_WORDS[r] ?? r}${tail ? ` \xB7 ${tail}` : ""}` });
+  }
+  if (candidate?.screen?.fit) lines.push({ kind: "fit", tone: candidate.screen.fit.score >= 4 ? "good" : candidate.screen.fit.score >= 3 ? "warn" : "bad", text: `Founder fit ${candidate.screen.fit.score}/5${candidate.score !== void 0 ? ` \xB7 screen ${candidate.score}/100 for your profile` : ""}` });
+  const goal = profile?.income_goal && candidate?.price ? goalMath(profile.income_goal, candidate.price) : null;
+  if (goal) lines.push({ kind: "goal", tone: "neutral", text: `Goal math: ${goal}` });
+  return {
+    idea: String(start.idea ?? start.name ?? "Untitled idea").replace(/\s*\(from \S+ c\d+\)\s*$/, ""),
+    verdict: decision ? decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null : null,
+    score: evaluation ? evaluation.payload?.result?.aggregate_score ?? evaluation.payload?.request_echo?.aggregate_score ?? null : null,
+    // The card carries the day the verdict was reached (local time), not the day it was drawn.
+    findings: findings.length,
+    sourced,
+    unsupported,
+    date: decision?.ts ? localYmd(decision.ts) : today2,
+    lines
+  };
+}
+var prettyDate = (ymd) => {
+  const d = /* @__PURE__ */ new Date(`${ymd}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? ymd : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+var ICONS = {
+  check: (c) => `<path d="M-11 1 L-3 9 L12 -8" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  cross: (c) => `<path d="M-9 -9 L9 9 M9 -9 L-9 9" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/>`,
+  turn: (c) => `<path d="M-10 8 L-10 -2 Q-10 -9 -3 -9 L9 -9 M3 -15 L9 -9 L3 -3" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  flask: (c) => `<path d="M-5 -12 L5 -12 M-3 -12 L-3 -3 L-11 10 Q-12 13 -9 13 L9 13 Q12 13 11 10 L3 -3 L3 -12" fill="none" stroke="${c}" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/><path d="M-7 5 L7 5" stroke="${c}" stroke-width="3.6" stroke-linecap="round"/>`,
+  dots: (c) => `<g fill="${c}"><circle cx="-9" cy="0" r="3.5"/><circle cx="0" cy="0" r="3.5"/><circle cx="9" cy="0" r="3.5"/></g>`
+};
+var TONES = { good: "#22C55E", warn: "#F59E0B", bad: "#F43F5E", neutral: "#38BDF8" };
+var sprout = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 22 C0 9 -1 0 0 -12" fill="none" stroke="#5EE39A" stroke-width="4.5" stroke-linecap="round"/><path d="M-1 1 C-10 2 -20 -4 -23 -17 C-11 -18 -2 -11 -1 1 Z" fill="#5EE39A"/><path d="M1 -8 C6 -20 17 -27 28 -25 C26 -13 16 -6 1 -8 Z" fill="#B8F36B"/><circle cx="0" cy="24" r="6.5" fill="#FFB84D"/></g>`;
+function renderVerdictCard(d) {
+  const v = VERDICTS2[d.verdict] ?? VERDICTS2.null;
+  const X = 72, ideaMax = W - 2 * X;
+  const ideaSize = textWidth(d.idea, 46) <= ideaMax ? 46 : 38;
+  const idea = fitLine(d.idea, ideaMax, ideaSize);
+  const score = Number.isFinite(d.score) ? Math.max(0, Math.min(100, Math.round(d.score))) : null;
+  const cx = 972, cy = 352, r = 112, sw = 22, circ = 2 * Math.PI * r;
+  const dash = score === null ? 0 : circ * score / 100;
+  const label = v.label, lw = Math.round(textWidth(label, 30) + 104);
+  const allSourced = d.findings > 0 && d.unsupported === 0;
+  const chips = [
+    { n: d.findings, label: d.findings === 1 ? "finding" : "findings", color: T.ink },
+    { n: d.sourced, label: "with sources", color: "#5EE39A" },
+    { n: d.unsupported, label: "unsupported", color: allSourced ? "#5EE39A" : d.unsupported ? "#FDA4AF" : T.ink, check: allSourced }
+  ];
+  const chipW = 228, chipH = 92, chipGap = 16, chipY = 288;
+  const lines = (d.lines ?? []).slice(0, 3);
+  const svg = [];
+  svg.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc2(`Genesis verdict: ${label}. ${d.idea}`)}">`);
+  svg.push(`<title>${esc2(`${label}: ${d.idea}`)}</title>`);
+  svg.push(`<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.bg1}"/><stop offset="1" stop-color="${T.bg0}"/></linearGradient>
+<radialGradient id="glow" cx="${cx / W}" cy="${cy / H}" r="0.55"><stop offset="0" stop-color="${v.color}" stop-opacity="0.42"/><stop offset="0.45" stop-color="${v.color}" stop-opacity="0.10"/><stop offset="1" stop-color="${v.color}" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow2" cx="0.02" cy="0.02" r="0.6"><stop offset="0" stop-color="#6366F1" stop-opacity="0.22"/><stop offset="1" stop-color="#6366F1" stop-opacity="0"/></radialGradient>
+<linearGradient id="arc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${v.light}"/><stop offset="1" stop-color="${v.color}"/></linearGradient>
+<linearGradient id="rule" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${v.color}" stop-opacity="0"/><stop offset="0.5" stop-color="${v.color}" stop-opacity="0.7"/><stop offset="1" stop-color="${v.color}" stop-opacity="0"/></linearGradient>
+<pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#FFFFFF" fill-opacity="0.05"/></pattern>
+</defs>`);
+  svg.push(`<rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="${H}" fill="url(#dots)"/><rect width="${W}" height="${H}" fill="url(#glow2)"/><rect width="${W}" height="${H}" fill="url(#glow)"/>`);
+  svg.push(`<rect x="0" y="0" width="${W}" height="6" fill="${v.color}"/>`);
+  svg.push(`<g font-family="${esc2(T.font)}">`);
+  svg.push(sprout(X + 12, 70, 0.78));
+  svg.push(`<text x="${X + 44}" y="78" font-size="17" font-weight="700" letter-spacing="4" fill="${T.muted}">GENESIS \xB7 VALIDATION</text>`);
+  svg.push(`<text x="${X}" y="156" font-size="${ideaSize}" font-weight="800" fill="${T.ink}" letter-spacing="-0.5">${esc2(idea)}</text>`);
+  svg.push(`<g transform="translate(${X} 190)"><rect width="${lw}" height="72" rx="36" fill="${v.color}" fill-opacity="0.16" stroke="${v.color}" stroke-width="2.5"/><circle cx="38" cy="36" r="22" fill="${v.color}"/><g transform="translate(38 36)">${ICONS[v.icon](T.bg0)}</g><text x="74" y="47" font-size="30" font-weight="900" letter-spacing="2.5" fill="${v.light}">${esc2(label)}</text></g>`);
+  chips.forEach((c, i) => {
+    const x = X + i * (chipW + chipGap);
+    svg.push(`<g transform="translate(${x} ${chipY})"><rect width="${chipW}" height="${chipH}" rx="18" fill="#FFFFFF" fill-opacity="0.045" stroke="#FFFFFF" stroke-opacity="0.09"/><text x="22" y="52" font-size="40" font-weight="800" fill="${c.color}">${c.n}</text><text x="22" y="76" font-size="16" font-weight="600" fill="${T.muted}">${esc2(c.label)}</text>` + (c.check ? `<g transform="translate(${chipW - 36} ${chipH / 2})" aria-label="every claim sourced"><circle r="17" fill="#22C55E"/><path d="M-7 0 L-2 5 L7 -5" fill="none" stroke="${T.bg0}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g>` : "") + `</g>`);
+  });
+  lines.forEach((l, i) => {
+    const y = 432 + i * 40, color = TONES[l.tone] ?? TONES.neutral;
+    svg.push(`<circle cx="${X + 8}" cy="${y - 7}" r="7" fill="${color}"/><text x="${X + 28}" y="${y}" font-size="20" font-weight="600" fill="#E2E8F0">${esc2(fitLine(l.text, 740, 20))}</text>`);
+  });
+  svg.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${T.track}" stroke-width="${sw}"/>`);
+  if (score !== null && score > 0) svg.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="url(#arc)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`);
+  svg.push(`<text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="${score === null ? 72 : 80}" font-weight="900" fill="${T.ink}">${score === null ? "\u2013" : score}</text>`);
+  svg.push(`<text x="${cx}" y="${cy + 54}" text-anchor="middle" font-size="18" font-weight="700" fill="${T.muted}">${score === null ? "NOT SCORED" : "/ 100"}</text>`);
+  svg.push(`<text x="${cx}" y="${cy + r + 52}" text-anchor="middle" font-size="16" font-weight="700" letter-spacing="3" fill="${T.muted}">OPPORTUNITY SCORE</text>`);
+  svg.push(`<rect x="${X}" y="${H - 66}" width="${W - 2 * X}" height="1.5" fill="url(#rule)"/>`);
+  svg.push(`<text x="${X}" y="${H - 30}" font-size="16" font-weight="600" fill="${T.muted}">${esc2(prettyDate(d.date))}</text>`);
+  svg.push(`<text x="${W - X}" y="${H - 30}" text-anchor="end" font-size="15" font-weight="600" fill="${T.muted}">Validated with Genesis \xB7 ${esc2(REPO)}</text>`);
+  svg.push(`</g></svg>`);
+  return svg.join("\n") + "\n";
+}
+function cardDataForVenture(store2, sprintId, today2) {
+  const events = store2.events({ sprintId, limit: 1e5 }).filter((e) => e.sprint_id === sprintId);
+  const idea = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload?.idea ?? "";
+  const link = /\(from (sprint-[A-Za-z0-9-]+) (c\d+)\)\s*$/.exec(idea);
+  let candidate = null, profile = null;
+  if (link) {
+    const rec = store2.events({ sprintId: link[1], limit: 1e5 }).filter((e) => e.sprint_id === link[1] && e.kind === "action" && e.action === "record_candidates" && e.lifecycle === "succeeded").at(-1);
+    candidate = (rec?.payload?.result?.candidates ?? []).find((c) => c.id === link[2]) ?? null;
+    try {
+      profile = JSON.parse(store2.getMeta(`sprint_profile:${link[1]}`) ?? "null");
+    } catch {
+      profile = null;
+    }
+  }
+  return collectCardData({ events, today: today2, candidate, profile });
+}
+
+// mcp/actions.js
+import { execFile as execFile2 } from "node:child_process";
+
 // mcp/grounding.js
 var today = (now = /* @__PURE__ */ new Date()) => {
   const off = now.getTimezoneOffset() * 6e4;
@@ -27045,6 +27227,10 @@ var MODES2 = {
   // the discovery shortlist; records only
   record_profile: "simulated",
   // the founder profile for discovery; records only
+  record_substitution: "simulated",
+  // the substitution test's verdict; records only
+  render_verdict_card: "test",
+  // writes an image into the venture folder; uploads nothing
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",
   // a bookkeeping claim, not an execution
@@ -27148,8 +27334,8 @@ var ensureVentureDir = (id) => {
 };
 var text = (s) => ({ content: [{ type: "text", text: typeof s === "string" ? s : JSON.stringify(s) }] });
 var errorResult = (s) => ({ ...text(s), isError: true });
-var AGENT_NAMES = ["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision"];
-var AGENT = external_exports.enum(["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision"]).optional().describe("Which agent is acting (recorded as a claim; authoritative attribution comes from Claude Code hooks)");
+var AGENT_NAMES = ["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision", "substitution"];
+var AGENT = external_exports.enum(["atlas", "strategy", "product", "growth", "finance", "ops", "research", "evaluator", "critic", "decision", "substitution"]).optional().describe("Which agent is acting (recorded as a claim; authoritative attribution comes from Claude Code hooks)");
 var KEY_REQUIRED = external_exports.string().min(8).max(200).describe("Idempotency key: a unique string you generate for this exact request (e.g. 'send-<recipient>-<date>-1'). Reuse the SAME key if you retry; a different key means a new, separate action.");
 var KEY_OPTIONAL = KEY_REQUIRED.optional();
 var MSG_TOOLS = /* @__PURE__ */ new Set(["send_message", "read_message", "acknowledge_message", "list_inbox", "list_thread", "lookup_agent", "list_unresolved_messages"]);
@@ -27410,7 +27596,7 @@ server.registerTool("venture_status", {
   const ev = store.events({ sprintId: id, limit: 1e5 });
   const done = (a) => ev.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
   const decision = done("record_decision").at(-1);
-  const stages = [["research", "record_research"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
+  const stages = [["research", "record_research"], ["substitution test", "record_substitution"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
   const reached = stages.filter(([, a]) => done(a).length).map(([n]) => n);
   const p = store.projection({ sprintId: id });
   const sum = (o) => Object.values(o ?? {}).reduce((t, v) => t + (typeof v === "number" ? v : sum(v)), 0);
@@ -27421,6 +27607,10 @@ server.registerTool("venture_status", {
     stage: reached.at(-1) ?? "started",
     stages_done: reached,
     research_findings: done("record_research").length,
+    substitution: (() => {
+      const r = done("record_substitution").at(-1)?.payload?.result;
+      return r ? { result: r.result, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: today() >= r.recheck_on } : null;
+    })(),
     discovery: (() => {
       const c = done("record_candidates").at(-1)?.payload?.result;
       return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [] } : null;
@@ -27539,6 +27729,140 @@ server.registerTool("list_candidates", {
   const r = e.payload?.result ?? {};
   return text({ sprint_id: sid, stage: r.stage, recorded_at: e.ts, profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null, screen_weights: r.screen_weights ?? null, kept: r.kept ?? [], generic_flags: r.generic_flags ?? [], candidates: r.candidates ?? [] });
 });
+var SUB_RESULTS = ["replaced", "squeezed", "safe", "not_applicable"];
+var PROTECTIONS = ["private_data", "real_actions", "accountability", "existing_workflow", "audience"];
+var INTERFACE_ONLY = /\b(better|nicer|cleaner|simpler|easier|friendlier|prettier) (interface|ui|ux|design|experience)\b|\buser[- ]friendly\b|\beasier to use\b|\bmore intuitive\b/i;
+var RECHECK_DAYS = 90;
+var addDays = (ymd, n) => {
+  const d = /* @__PURE__ */ new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+var latestSubstitution = (sid) => store.events({ sprintId: sid, limit: 1e5 }).filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_substitution" && e.lifecycle === "succeeded").at(-1) ?? null;
+var OUTCOME_ROW = external_exports.object({
+  outcome: external_exports.string().min(3).max(160).describe("something the buyer cares about, e.g. 'a list of the 10 riskiest clauses'"),
+  product_promise: external_exports.string().min(3).max(300),
+  attempt_result: external_exports.string().min(3).max(300),
+  winner: external_exports.enum(["attempt", "product", "tie"]),
+  note: external_exports.string().max(300).optional()
+});
+server.registerTool("record_substitution", {
+  description: "Substitution agent only. Record the substitution test for this venture: could a buyer get the core job done by asking a general AI assistant? result is replaced (the attempt matches the product on what buyers care about), squeezed (the attempt does part of it), safe (the product clearly wins), or not_applicable (not information work; say why). Needs the saved attempt at <venture>/substitution/attempt.md and 3 to 5 outcomes compared. squeezed and safe must name what protects the product: private_data, real_actions, accountability, existing_workflow or audience; a better interface does not count. The server stamps today and a recheck date 90 days later.",
+  inputSchema: {
+    agent: AGENT,
+    job: external_exports.string().min(10).max(400).describe("the core job exactly as the agent was given it"),
+    result: external_exports.enum(SUB_RESULTS),
+    outcomes: external_exports.array(OUTCOME_ROW).max(5).default([]),
+    protections: external_exports.array(external_exports.enum(PROTECTIONS)).max(5).default([]),
+    protection_reason: external_exports.string().max(600).optional(),
+    not_applicable_reason: external_exports.string().max(400).optional(),
+    summary: external_exports.string().min(10).max(600),
+    idempotency_key: KEY_REQUIRED
+  }
+}, async (args) => act({ name: "record_substitution", args, execute: () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const errs = [];
+  const n = args.outcomes.length;
+  if (args.result === "not_applicable") {
+    if (!args.not_applicable_reason || args.not_applicable_reason.length < 20) errs.push("not_applicable needs not_applicable_reason (at least 20 characters) saying why this is not information work");
+  } else {
+    if (n < 3) errs.push(`compare at least 3 outcomes a buyer cares about (got ${n})`);
+    const p = args.outcomes.filter((o) => o.winner === "product").length, a = args.outcomes.filter((o) => o.winner === "attempt").length;
+    if (args.result === "replaced" && p > Math.floor(n / 3)) errs.push(`replaced, but the product wins ${p} of ${n} outcomes; that is squeezed or safe`);
+    if (args.result === "safe" && (a > 0 || p < n - 1)) errs.push(`safe, but the product wins only ${p} of ${n} outcomes (the attempt wins ${a}); that is squeezed`);
+    if (args.result === "squeezed" && (p === 0 || p === n)) errs.push(`squeezed means the attempt does part of the job, but the product wins ${p} of ${n} outcomes`);
+    if (["squeezed", "safe"].includes(args.result)) {
+      if (!args.protections.length) errs.push(`${args.result} must name what protects the product: one or more of ${PROTECTIONS.join(", ")}`);
+      if (!args.protection_reason || args.protection_reason.length < 30) errs.push("protection_reason (at least 30 characters) must say how that protection applies here");
+      else if (INTERFACE_ONLY.test(args.protection_reason)) errs.push("a better interface is not a protection: name the private data, real actions, accountability, existing workflow or audience");
+    }
+  }
+  const attemptFile = path7.join(ventureDir(id), "substitution", "attempt.md");
+  let attempt = null;
+  try {
+    const st = fs10.lstatSync(attemptFile);
+    if (!st.isFile()) throw new Error("not a file");
+    const body = fs10.readFileSync(attemptFile, "utf8");
+    attempt = { path: shownDir(attemptFile), sha256: sha256(body), words: body.split(/\s+/).filter(Boolean).length };
+    if (body.length > 4e4) errs.push(`the attempt is ${body.length} characters; keep it small (under 40,000) so the test stays cheap`);
+  } catch {
+    errs.push(`no attempt saved at ${shownDir(attemptFile)}; the agent saves its attempt there before recording`);
+  }
+  if (errs.length) throw new Error(`INVALID substitution test (nothing recorded): ${errs.join("; ")}`);
+  const t = today();
+  return {
+    result: {
+      result: args.result,
+      tested_on: t,
+      recheck_on: addDays(t, RECHECK_DAYS),
+      attempt,
+      product_wins: args.outcomes.filter((o) => o.winner === "product").length,
+      outcomes_compared: n,
+      protections: args.protections
+    },
+    request_echo: { job: args.job, result: args.result, outcomes: args.outcomes, protections: args.protections, protection_reason: args.protection_reason ?? null, not_applicable_reason: args.not_applicable_reason ?? null, summary: args.summary }
+  };
+} }));
+server.registerTool("list_substitution", {
+  description: "Read-only. The latest substitution test of this venture (or a given venture id): could a buyer just ask a general AI assistant to do this? Result, the outcomes compared, what protects the product, the saved attempt, the test date and the recheck date (and whether it is due).",
+  inputSchema: { sprint_id: external_exports.string().optional() }
+}, async ({ sprint_id }) => {
+  const sid = sprint_id ?? sprint();
+  const e = sid ? latestSubstitution(sid) : null;
+  if (!e) return text({ sprint_id: sid ?? null, substitution: null, note: "no substitution test recorded for this venture" });
+  const r = e.payload?.result ?? {}, q = e.payload?.request_echo ?? {};
+  return text({ sprint_id: sid, event_id: e.id, recorded_by: r.authorized_by?.agent_type ?? "unattributed", ...q, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: r.recheck_on ? today() >= r.recheck_on : null, attempt: r.attempt ?? null });
+});
+var RSVG = ["rsvg-convert", "/opt/homebrew/bin/rsvg-convert", "/usr/local/bin/rsvg-convert", "/usr/bin/rsvg-convert"];
+var toPng = (svgFile, pngFile) => new Promise((resolve) => {
+  if (process.env.GENESIS_PNG === "off") return resolve({ png: false, why: "turned off (GENESIS_PNG=off)" });
+  const tryAt = (i) => {
+    if (i >= RSVG.length) return resolve({ png: false, why: "rsvg-convert is not installed" });
+    execFile2(RSVG[i], ["-w", String(W), "-h", String(H), "-o", pngFile, svgFile], { timeout: 15e3 }, (err5) => {
+      if (err5 && err5.code === "ENOENT") return tryAt(i + 1);
+      if (err5) return resolve({ png: false, why: `rsvg-convert failed: ${String(err5.message).slice(0, 160)}` });
+      resolve({ png: true });
+    });
+  };
+  tryAt(0);
+});
+var PNG_OPTIONS = [
+  "Install librsvg once (macOS: brew install librsvg; Debian/Ubuntu: sudo apt install librsvg2-bin) and render the card again: Genesis then writes the PNG itself.",
+  "Open the SVG in any browser and take a screenshot, or export it from an image editor.",
+  "Use the SVG directly: most sites and chat apps that accept images take it, though some social sites want PNG."
+];
+server.registerTool("render_verdict_card", {
+  description: "Atlas only. Draw the verdict card for this venture: a 1200x630 image of the idea, the verdict, the score, the findings (with sources and unsupported), the substitution result, and for an idea from /genesis:discover the founder fit and goal math. Built from recorded data, no model call. Writes <venture>/verdict-card.svg, and verdict-card.png when rsvg-convert is installed. Stays on this machine; nothing is uploaded.",
+  inputSchema: { agent: AGENT, idempotency_key: KEY_REQUIRED }
+}, async (args) => act({ name: "render_verdict_card", args, execute: async () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const data = cardDataForVenture(store, id, today());
+  const svg = renderVerdictCard(data);
+  const dir = ventureDir(id);
+  fs10.mkdirSync(dir, { recursive: true });
+  const svgFile = path7.join(dir, "verdict-card.svg"), pngFile = path7.join(dir, "verdict-card.png");
+  const tmp = `${svgFile}.${process.pid}.tmp`;
+  fs10.writeFileSync(tmp, svg);
+  fs10.renameSync(tmp, svgFile);
+  const png = await toPng(svgFile, pngFile);
+  if (!png.png) try {
+    fs10.unlinkSync(pngFile);
+  } catch {
+  }
+  return {
+    result: {
+      svg: shownDir(svgFile),
+      png: png.png ? shownDir(pngFile) : null,
+      png_note: png.png ? null : png.why,
+      png_options: png.png ? void 0 : PNG_OPTIONS,
+      card: { verdict: data.verdict, score: data.score, findings: data.findings, sourced: data.sourced, unsupported: data.unsupported, lines: data.lines.map((l) => l.text) },
+      uploaded: false
+    },
+    artifact_hash: sha256(svg)
+  };
+} }));
 server.registerTool("use_venture", {
   description: "Bind THIS chat to an existing venture by its sprint id (see list_ventures), to continue it in a new chat.",
   inputSchema: { agent: AGENT, sprint_id: external_exports.string().regex(/^sprint-[A-Za-z0-9-]{1,80}$/) }
@@ -27819,10 +28143,10 @@ server.registerTool("record_critique", {
   if (errors.length) throw new Error(`INVALID critique: ${errors.join("; ")}`);
   const activeSprint = sprint();
   if (!activeSprint) throw new Error("no active sprint \u2014 call begin_sprint before record_critique");
-  const allResearch = store.events({ sprintId: activeSprint, limit: 1e5 }).filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded").map((e) => e.id);
+  const allResearch = store.events({ sprintId: activeSprint, limit: 1e5 }).filter((e) => e.kind === "action" && ["record_research", "record_substitution"].includes(e.action) && e.lifecycle === "succeeded").map((e) => e.id);
   const citedRefs = args.challenges.map((ch) => ch.evidence_ref).filter((r) => r);
   const unknown2 = citedRefs.filter((r) => !allResearch.includes(r));
-  if (unknown2.length) throw new Error(`INVALID critique: unknown research event IDs: ${unknown2.join(", ")} \u2014 use list_research to verify event IDs`);
+  if (unknown2.length) throw new Error(`INVALID critique: unknown event IDs: ${unknown2.join(", ")} \u2014 cite research findings (list_research) or the substitution test (list_substitution) of this venture`);
   const byDimension = {};
   for (const ch of args.challenges) byDimension[ch.dimension] = (byDimension[ch.dimension] ?? 0) + 1;
   return {
@@ -27863,6 +28187,7 @@ server.registerTool("record_decision", {
     evaluation_ref: external_exports.string().min(1).describe("Event ID of the record_evaluation event this decision synthesizes \u2014 required"),
     critique_ref: external_exports.string().min(1).describe("Event ID of the record_critique event this decision synthesizes \u2014 required"),
     validation_experiments: external_exports.array(VALIDATION_EXPERIMENT_SCHEMA).optional().describe("Required when outcome=VALIDATE CHEAPLY"),
+    substitution_gap: external_exports.string().max(600).optional().describe("Required for PROCEED when the substitution test says replaced: what the general-assistant attempt failed to do that buyers need"),
     idempotency_key: KEY_REQUIRED
   }
 }, async (args) => act({ name: "record_decision", args, execute: () => {
@@ -27879,6 +28204,10 @@ server.registerTool("record_decision", {
   const critIds = critEvents.map((e) => e.id);
   if (!evalIds.includes(args.evaluation_ref)) throw new Error(`INVALID decision: evaluation_ref ${args.evaluation_ref} not found in this sprint \u2014 use list_evaluations to verify`);
   if (!critIds.includes(args.critique_ref)) throw new Error(`INVALID decision: critique_ref ${args.critique_ref} not found in this sprint \u2014 use list_critiques to verify`);
+  const sub = latestSubstitution(activeSprint);
+  const subResult = sub?.payload?.result?.result ?? null;
+  if (subResult === "replaced" && args.outcome === "PROCEED" && !(args.substitution_gap && args.substitution_gap.trim().length >= 30))
+    throw new Error(`INVALID decision: the substitution test (${sub.id}) found a general AI assistant can do this job (replaced). PROCEED must name, in substitution_gap (at least 30 characters), what the attempt failed to do that buyers need; otherwise choose VALIDATE CHEAPLY, PIVOT or REJECT`);
   if (args.outcome === "PROCEED") {
     const decisionEvents = allEvents.filter((e) => e.action === "record_decision" && e.lifecycle === "succeeded");
     const priorRejects = decisionEvents.filter((e) => (e.payload?.result?.outcome ?? e.payload?.request_echo?.outcome) === "REJECT");

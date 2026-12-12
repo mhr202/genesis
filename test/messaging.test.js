@@ -613,7 +613,13 @@ describe("H. configuration and registry consistency", () => {
     for (const t of MSG_TOOLS) { assert.ok(KNOWN_TOOLS.has(`mcp__genesis-actions__${t}`), t); assert.ok(SPECIALIST_TOOLS.has(`mcp__genesis-actions__${t}`), t); }
     assert.ok(!KNOWN_TOOLS.has("mcp__genesis-actions__list_unresolved_messages")); assert.ok(!SPECIALIST_TOOLS.has("mcp__genesis-actions__list_unresolved_messages"));
     const reg = loadRegistry(); assert.equal(reg.problems.length, 0, JSON.stringify(reg.problems));
-    for (const r of reg.roles) { assert.equal(r.version, "1.2.0", r.id); for (const t of MSG_TOOLS) assert.ok(r.tools.includes(`mcp__genesis-actions__${t}`), `${r.id} lists ${t}`); assert.ok(!r.tools.includes("mcp__genesis-actions__list_unresolved_messages"), r.id); }
+    // Every role from the messaging phase on carries the messaging tools, except the substitution tester (ADR-015):
+    // it must make its attempt blind, and a message could carry the pitch or the research to it.
+    const atLeast = (v, min) => { const a = v.split(".").map(Number), b = min.split(".").map(Number); for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return true; };
+    for (const r of reg.roles) {
+      if (r.id === "substitution") { for (const t of MSG_TOOLS) assert.ok(!r.tools.includes(`mcp__genesis-actions__${t}`), `substitution must not list ${t}`); continue; }
+      assert.ok(atLeast(r.version, "1.2.0"), `${r.id} ${r.version}`); for (const t of MSG_TOOLS) assert.ok(r.tools.includes(`mcp__genesis-actions__${t}`), `${r.id} lists ${t}`); assert.ok(!r.tools.includes("mcp__genesis-actions__list_unresolved_messages"), r.id);
+    }
   });
   test("parseFrontmatter rejects an unquoted scalar with an inner colon (the runtime's strict YAML drops such an agent)", () => {
     assert.throws(() => parseFrontmatter("---\nname: x\ngenesis:\n  expected_output: One thing: another\n---\nbody"), /line 3: unquoted value of "expected_output" contains ": "/);

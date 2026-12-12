@@ -4,7 +4,7 @@
 //
 //   plugin/.claude-plugin/plugin.json   the manifest
 //   plugin/skills/start, skills/status  /genesis:start <idea> and /genesis:status (from .claude/skills/genesis*)
-//   plugin/agents/*.md                  the nine role agents, with Genesis tools under the plugin's tool names
+//   plugin/agents/*.md                  the ten role agents, with Genesis tools under the plugin's tool names
 //   plugin/server/actions.mjs           the action server, bundled with its two dependencies (no npm install)
 //   plugin/hooks/*.mjs, hooks.json      the gate, guard and logging hooks, bundled
 //   plugin/.mcp.json                    starts the server
@@ -80,7 +80,7 @@ Install it from a Code chat in the Claude desktop app, or from \`claude\` in a t
   sending email, taking a payment, spending money) waits for your approval in the chat; some actions are refused
   outright; and business agents cannot write outside the venture's folder. The hooks do nothing in a project
   until Genesis has been started there.
-- **Nine agents and four skills** (start, validate, discover and status), and the research method the agents follow.
+- **Ten agents and four skills** (start, validate, discover and status), and the research method the agents follow.
 
 ## What it sends or fetches
 
