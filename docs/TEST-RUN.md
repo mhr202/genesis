@@ -53,6 +53,15 @@ What to check:
 - `/genesis:status` shows validate mode, the number of findings and the report's path.
 - Choose **Build it**: the same venture switches to build mode and continues at strategy without redoing research.
 
+### Comparables (part of every validation)
+- The report has "What happened to similar products": the base rate in one sentence above a table of name, status,
+  launch year, known numbers and sources. Missing numbers say "missing".
+- With fewer than four comparables, the sentence says there is no base rate and why.
+- If none of the comparables failed, the report says "No failed comparables found, which may mean they were not
+  findable".
+- The decision's reasoning states the base rate ("2 of 6 similar products are still active"). `/genesis:status`
+  shows the count and the base rate.
+
 ## 6. Discover ideas
 - **Chat D:** `/genesis:discover I build Shopify stores for clients`. Answer the four questions, and choose **Shortlist
   only** for a cheaper first run.

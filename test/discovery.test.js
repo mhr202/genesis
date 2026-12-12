@@ -217,16 +217,19 @@ describe("the discovery tools", () => {
     assert.equal(s.data.discovery.nothing_fits, true);
   });
 
-  test("6. one pipeline: validation_pipeline serves the same steps to every flow, and the critique waits for the substitution test", async () => {
+  test("6. one pipeline: validation_pipeline serves the same steps to every flow, and the critique waits for the comparables and the substitution test", async () => {
     const disc = (await srv.call("venture_status", {})).data.venture;
     const v = await srv.call("begin_sprint", { agent: "atlas", name: "Finalist", idea: `a finalist (from ${disc} c1)`, operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 });
     const p = await srv.call("validation_pipeline", {});
     assert.equal(p.ok, true, p.text);
-    assert.deepEqual(p.data.steps.map((s) => s.id), ["brief", "research", "substitution", "critique", "score", "decide", "fit", "report", "card"]);
+    assert.deepEqual(p.data.steps.map((s) => s.id), ["brief", "research", "comparables", "substitution", "critique", "score", "decide", "fit", "report", "card"]);
     assert.equal(p.data.next, "brief"); assert.match(p.data.method, /^# Validation pipeline/);
     await srv.call("record_research", finding("finalist evidence"));
     const crit = await srv.call("record_critique", { agent: "critic", idea: "a finalist", challenges: [{ dimension: "assumption", challenge: "Unproven demand from this one finding.", severity: "minor", missing_evidence_for: "payment" }], overall_recommendation: "VALIDATE CHEAPLY", overall_rationale: "Thin evidence so far.", idempotency_key: key("crit") });
-    assert.equal(crit.ok, false); assert.match(crit.text, /PIPELINE_ORDER: record the substitution test/);
+    assert.equal(crit.ok, false); assert.match(crit.text, /PIPELINE_ORDER: record the comparables/);
+    await srv.call("record_research", finding("no failed comparables found", { status: "unknown", question: "Comparables (failures): which similar products shut down?" }));
+    const crit2 = await srv.call("record_critique", { agent: "critic", idea: "a finalist", challenges: [{ dimension: "assumption", challenge: "Unproven demand from this one finding.", severity: "minor", missing_evidence_for: "payment" }], overall_recommendation: "VALIDATE CHEAPLY", overall_rationale: "Thin evidence so far.", idempotency_key: key("crit") });
+    assert.equal(crit2.ok, false); assert.match(crit2.text, /PIPELINE_ORDER: record the substitution test/);
     assert.equal(v.ok, true);
     const skills = ["genesis", "genesis-validate", "genesis-discover"].map((k) => fs.readFileSync(`.claude/skills/${k}/SKILL.md`, "utf8"));
     for (const sk of skills) assert.match(sk, /validation_pipeline/, "every flow runs the shared pipeline");

@@ -78,7 +78,7 @@ describe("a replaced result constrains PROCEED", () => {
   let t, company, srv, evalRef, critRef;
   const scores = Object.fromEntries(CRITERIA.map((c) => [c, { score: 3, evidence_refs: [], unverified_assumption: true }]));
   const fatals = Object.fromEntries(FATAL_RISKS.map((r) => [r, false]));
-  const decide = (extra) => srv.call("record_decision", { agent: "decision", idea: "lease risk reviews", outcome: "PROCEED", rationale: "Evidence supports building it now.", evaluation_ref: evalRef, critique_ref: critRef, idempotency_key: key("dec"), ...extra });
+  const decide = (extra) => srv.call("record_decision", { agent: "decision", idea: "lease risk reviews", outcome: "PROCEED", rationale: "Evidence supports building it now; no comparables were found, so there is no base rate.", evaluation_ref: evalRef, critique_ref: critRef, idempotency_key: key("dec"), ...extra });
   before(async () => {
     t = tmpDb("genesis-subst-dec-"); company = path.join(t.dir, "company"); fs.mkdirSync(company);
     srv = startServer({ stateDir: t.dir, companyDir: company, env: { GENESIS_SESSION_ID: "chat-subst-dec" } });
@@ -87,6 +87,8 @@ describe("a replaced result constrains PROCEED", () => {
     const sub = await srv.call("record_substitution", { agent: "substitution", job: JOB, result: "replaced", outcomes: rows("tie", "attempt", "tie"), summary: "The assistant did it about as well.", idempotency_key: key("sub") }, { as: "substitution" });
     assert.equal(sub.ok, true, sub.text);
     await srv.call("record_research", { agent: "research", question: "Is there demand?", claim: "Landlords ask for lease reviews", status: "supported", confidence: "medium", temporal: "current", sources: [], searches: ["lease review demand"], idempotency_key: key("rr") });
+    // The comparables step (ADR-019): a search for failed products that found none.
+    await srv.call("record_research", { agent: "research", question: "Comparables (failures): which lease review services shut down?", claim: "No failed comparables were found", status: "unknown", confidence: "low", temporal: "current", searches: ["lease review service shut down", "lease review startup closed"], idempotency_key: key("rr") });
     const critR = (await srv.call("record_critique", { agent: "critic", idea: "lease risk reviews", challenges: [{ dimension: "assumption", challenge: "A general assistant may already do this job well enough.", severity: "significant", missing_evidence_for: "what buyers need beyond a chat answer" }], overall_recommendation: "VALIDATE CHEAPLY", overall_rationale: "Substitution risk is high.", idempotency_key: key("crit") })); critRef = critR.data?.event_id;
     const evalR = await srv.call("record_evaluation", { agent: "evaluator", idea: "lease risk reviews", summary: "Middling evidence throughout.", criteria: scores, fatal_risks: fatals, recommendation: "VALIDATE CHEAPLY", recommendation_rationale: "Demand is unclear and unproven.", idempotency_key: key("eval") });
     evalRef = evalR.data?.event_id;
@@ -110,7 +112,7 @@ describe("a replaced result constrains PROCEED", () => {
   test("PROCEED that names the gap is accepted, and other outcomes need no gap", async () => {
     const r = await decide({ substitution_gap: "The assistant could not check the lease against the landlord's local rent-control rules or sign for its advice." });
     assert.equal(r.ok, true, r.text);
-    const v = await decide({ outcome: "VALIDATE CHEAPLY", rationale: "Test demand first with a deposit page.", validation_experiments: [{ hypothesis: "Landlords pay $99 a lease", method: "A deposit page sent to 100 landlords", cost_estimate_usd: 0, time_estimate_days: 14, success_criterion: "5 deposits" }] });
+    const v = await decide({ outcome: "VALIDATE CHEAPLY", rationale: "Test demand first with a deposit page; no comparables were found.", validation_experiments: [{ hypothesis: "Landlords pay $99 a lease", method: "A deposit page sent to 100 landlords", cost_estimate_usd: 0, time_estimate_days: 14, success_criterion: "5 deposits" }] });
     assert.equal(v.ok, true, v.text);
   });
 });

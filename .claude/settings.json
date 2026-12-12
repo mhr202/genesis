@@ -29,6 +29,8 @@
       "mcp__genesis-actions__data_lookup",
       "mcp__genesis-actions__list_data_providers",
       "mcp__genesis-actions__list_data_lookups",
+      "mcp__genesis-actions__record_comparable",
+      "mcp__genesis-actions__list_comparables",
       "mcp__genesis-actions__record_evaluation",
       "mcp__genesis-actions__list_evaluations",
       "mcp__genesis-actions__record_critique",

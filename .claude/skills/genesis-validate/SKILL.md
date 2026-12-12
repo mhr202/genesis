@@ -57,17 +57,19 @@ line which data sources are on (`list_data_providers` `summary`). If none are on
 Call `validation_pipeline`. It returns the one sequence of checks every idea goes through:
 1. brief
 2. research
-3. substitution test
-4. critique
-5. score
-6. decide
-7. founder fit and goal math
-8. report
-9. card
+3. comparables (what happened to similar products, and the base rate)
+4. substitution test
+5. critique
+6. score
+7. decide
+8. founder fit and goal math
+9. report
+10. card
 
 With each step it returns its instructions, which steps this venture has done, and the next one. Follow it in order,
 at the depth and with the focus chosen above, calling it again after each step to see what is next. The server
-enforces the order where it matters: for example, there is no critique before the substitution test. Post each step's
+enforces the order where it matters: for example, there is no critique before the comparables and the substitution
+test. Post each step's
 result to the feed in one sentence.
 
 ## 2. Next

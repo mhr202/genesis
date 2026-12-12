@@ -35,6 +35,8 @@
   "data_lookup": "auto",
   "list_data_providers": "auto",
   "list_data_lookups": "auto",
+  "record_comparable": "auto",
+  "list_comparables": "auto",
   "allowed_agents": {
     "begin_sprint": [
       "atlas"
@@ -46,6 +48,9 @@
       "research"
     ],
     "data_lookup": [
+      "research"
+    ],
+    "record_comparable": [
       "research"
     ],
     "record_evaluation": [

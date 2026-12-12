@@ -66,6 +66,28 @@ Rules:
 5. **Say what the number is.** Search volume is a monthly average of Google searches in one country, not buyers. Stars
    and downloads show use, not payment. A low number is evidence too.
 
+## 3b. Comparables (the comparables step of the validation pipeline)
+
+A comparable is a real product with **the same kind of buyer, the same sales channel and a similar price range** as
+the idea. A product that matches on fewer is not a comparable; leave it out. Aim for five to eight.
+
+1. **Search for failures on purpose.** The easy results are all survivors. Run separate searches for products that
+   shut down, were discontinued, were acquired and closed, or went quiet: "<category> shut down", "<category>
+   discontinued", post-mortems, "we're shutting down" posts, archived app store listings, and changelogs or
+   repositories with no update in 18 months. Mark what these searches found with `found_by: "failure_search"`.
+2. **One `record_comparable` per product:** name, link, launch year, status (`active`, `shut_down`, `acquired`,
+   `abandoned` = no update in 18 months, or `unknown`), and a retrieved source for each fact. An abandoned product
+   needs the date of its last update, with its source.
+3. **Numbers only as stated.** Stated revenue, review counts, install counts and team size go in `numbers`, each with
+   its source, its date and a quote that contains the number. Never estimate; a missing number is left out and is
+   reported as missing.
+4. **Nothing found is still recorded.** If the failure searches find nothing, record a finding whose `question` starts
+   `Comparables (failures):`, status `unknown`, with the searches run. The report then says that no failed comparables
+   were found, which may mean they were not findable. That is not good news.
+
+The base rate (how many are still active, how many show paying customers) is computed in code from what you record,
+and only from four comparables up.
+
 ## 4. Output
 
 Each finding is recorded with `record_research` (one call per claim):

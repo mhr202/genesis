@@ -23,6 +23,7 @@ import * as D from "./discovery.js";
 import * as VC from "./verdict-card.js";
 import * as P from "./providers/index.js";
 import * as DL from "./data-lookups.js";
+import * as CMP from "./comparables.js";
 import { checkTerms, profileTexts } from "./providers/query-guard.js";
 import { execFile } from "node:child_process";
 import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
@@ -51,7 +52,8 @@ export const MODES = {
   record_profile: "simulated",                            // the founder profile for discovery; records only
   record_substitution: "simulated",                       // the substitution test's verdict; records only
   render_verdict_card: "test",                            // writes an image into the venture folder; uploads nothing
-  data_lookup: "live",                                    // a real read from a data provider; a paid one costs real money
+  data_lookup: "live",
+  record_comparable: "live",                              // facts about a real product, from retrieved sources                                    // a real read from a data provider; a paid one costs real money
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",                              // a bookkeeping claim, not an execution
   record_evaluation: "simulated",                          // scoring, no external calls
@@ -287,7 +289,7 @@ async function act({ name, args, execute }) {
     if (e instanceof InProgressError) return errorResult(`IN_PROGRESS: ${e.message}. Retry later with the same key.`);
     if (e instanceof UncertainError) return errorResult(`${e.message}. Do NOT retry with a new key; report this to the founder.`);
     if (e instanceof ValidationError) return errorResult(`INVALID: ${e.message}`);
-    if (/^(UNAUTHORIZED|IDENTITY_MISMATCH|INVALID|INVALID_TRANSITION|LIMIT|DUPLICATE_REQUEST|ACTIVATION_COLLISION|ACTIVATION_FAILED|UNKNOWN_RECIPIENT|RECIPIENT_UNAVAILABLE|PROVIDER_OFF|QUERY_REFUSED|NO_CONSENT|ALLOWANCE|SPEND_CAP|PAID_REFUSED|LOOKUP_FAILED|PROFILE_NOT_READY|NO_VENTURE):/.test(e.message)) return errorResult(e.message);
+    if (/^(UNAUTHORIZED|IDENTITY_MISMATCH|INVALID|INVALID_TRANSITION|LIMIT|DUPLICATE_REQUEST|ACTIVATION_COLLISION|ACTIVATION_FAILED|UNKNOWN_RECIPIENT|RECIPIENT_UNAVAILABLE|PROVIDER_OFF|QUERY_REFUSED|NO_CONSENT|ALLOWANCE|SPEND_CAP|PAID_REFUSED|LOOKUP_FAILED|PROFILE_NOT_READY|NO_VENTURE|NOT_COMPARABLE|PIPELINE_ORDER|INVALID comparable):/.test(e.message)) return errorResult(e.message);
     return errorResult(`FAILED: ${e.message}`);
   }
 }
@@ -392,7 +394,7 @@ server.registerTool("venture_status", {
   const ev = store.events({ sprintId: id, limit: 100_000 });
   const done = (a) => ev.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
   const decision = done("record_decision").at(-1);
-  const stages = [["research", "record_research"], ["substitution test", "record_substitution"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
+  const stages = [["research", "record_research"], ["comparables", "record_comparable"], ["substitution test", "record_substitution"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
   const reached = stages.filter(([, a]) => done(a).length).map(([n]) => n);
   const p = store.projection({ sprintId: id });
   const sum = (o) => Object.values(o ?? {}).reduce((t, v) => t + (typeof v === "number" ? v : sum(v)), 0);
@@ -401,6 +403,8 @@ server.registerTool("venture_status", {
     venture: id, ...ventureSettings(id),
     stage: reached.at(-1) ?? "started", stages_done: reached,
     research_findings: done("record_research").length,
+    comparables: (() => { const evs = ev.filter((e) => e.sprint_id === id), list = CMP.comparablesFrom(evs), st = CMP.stepState(evs); if (!st.anything) return null; const br = CMP.baseRate(list);
+      return { count: list.length, failure_search: st.failure_search, base_rate: br.computed ? { active: br.active, paying: br.paying, failed: br.failed, of: br.n } : null, says: br.computed ? br.sentence : br.reason, note: br.no_failures_note }; })(),
     data_lookups: (() => { const rows = DL.lookupRows(ev.filter((e) => e.sprint_id === id)); return rows.length || allowanceOf(id) !== null ? { measured: rows.filter((r) => r.outcome === "measured").length, failed: rows.filter((r) => r.outcome === "failed").length, refused: rows.filter((r) => r.outcome === "refused").length, paid_used_usd: Math.round(DL.paidUsed(rows) * 100) / 100, allowance_usd: allowanceOf(id) } : null; })(),
     substitution: (() => { const r = done("record_substitution").at(-1)?.payload?.result; return r ? { result: r.result, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: today() >= r.recheck_on } : null; })(),
     discovery: (() => { const c = done("record_candidates").at(-1)?.payload?.result; return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [], finalists: c.finalists ?? c.kept ?? [], nothing_fits: c.summary?.nothing_fits ?? null } : null; })(),
@@ -651,6 +655,7 @@ server.registerTool("render_verdict_card", {
 const PIPELINE = [
   ["brief", "Brief", (ctx) => fs.existsSync(path.join(ctx.dir, "plan.md"))],
   ["research", "Research", (ctx) => ctx.done("record_research")],
+  ["comparables", "Comparables", (ctx) => CMP.stepState(ctx.ev).done],
   ["substitution", "Substitution test", (ctx) => ctx.done("record_substitution")],
   ["critique", "Critique", (ctx) => ctx.done("record_critique")],
   ["score", "Score", (ctx) => ctx.done("record_evaluation")],
@@ -668,7 +673,7 @@ server.registerTool("validation_pipeline", {
   const sid = sprint_id ?? sprint();
   if (!sid) return text({ venture: null, steps: PIPELINE.map(([id, title]) => ({ id, title, done: false })), next: "brief", method });
   const ev = store.events({ sprintId: sid, limit: 100_000 }).filter((e) => e.sprint_id === sid);
-  const ctx = { dir: ventureDir(sid), done: (a) => ev.some((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded") };
+  const ctx = { dir: ventureDir(sid), ev, done: (a) => ev.some((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded") };
   const steps = PIPELINE.map(([id, title, check]) => ({ id, title, done: Boolean(check(ctx)) }));
   const card = VC.cardDataForVenture(store, sid, today());
   const fit = card.lines.filter((l) => l.kind === "fit" || l.kind === "goal").map((l) => l.text);
@@ -1001,6 +1006,99 @@ server.registerTool("list_data_lookups", {
   });
 });
 
+// ---------- comparables (ADR-019) ----------
+// Real products like the idea (same kind of buyer, same sales channel, similar price), what happened to them, and the
+// base rate computed from them in code (mcp/comparables.js). Every fact needs a source; numbers must appear in the
+// quoted excerpt, so none can be an estimate.
+const CSRC = z.object({ url: z.string().url().max(500), retrieved_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), excerpt: z.string().max(400).optional() }).strict();
+const CNUM = z.object({
+  metric: z.enum(CMP.METRICS), label: z.string().max(60).optional().describe("what the number is, when metric is other"),
+  value: z.number().nonnegative(), unit: z.string().max(60).optional().describe('e.g. "USD a year", "reviews on the Shopify App Store"'),
+  as_of: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/), source: CSRC.extend({ excerpt: z.string().min(3).max(400) }),
+}).strict();
+const dayBeforeYmd = (d) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+
+server.registerTool("record_comparable", {
+  description: "Research agent only. Record ONE real product comparable to the idea: it must have the same kind of buyer, the same sales channel and a similar price range (a product that matches on fewer is refused, leave it out). Give the name, link, launch year, status (active, shut_down, acquired, abandoned = no update in 18 months, or unknown) and a retrieved source for each fact. Public numbers (stated revenue, review counts, installs, team size) go in numbers, each with its source and date and an excerpt that contains the number; never estimate, leave missing numbers out. found_by says whether a search for successes or for failures found it.",
+  inputSchema: {
+    agent: AGENT, name: z.string().min(2).max(120), url: z.string().url().max(500),
+    buyer: z.string().min(3).max(200).describe("who buys the comparable"), channel: z.string().min(3).max(200).describe("how it is sold or found (e.g. Shopify App Store, direct sales to firms)"),
+    price: z.string().min(2).max(120).describe("its price, as published"),
+    matches: z.object({ buyer: z.boolean(), channel: z.boolean(), price: z.boolean() }).strict().describe("whether each matches the idea"),
+    launch_year: z.object({ value: z.number().int().min(1980).max(2100).nullable(), source: CSRC.optional() }).strict().describe("value null when not found"),
+    status: z.enum(CMP.STATUSES), status_source: CSRC.optional(),
+    last_update: z.object({ date: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/), source: CSRC }).strict().optional().describe("the latest update you found (release, changelog, post); required for abandoned"),
+    numbers: z.array(CNUM).max(8).optional(),
+    paying_customers: z.object({ evidence: z.enum(["yes", "no", "unknown"]), source: CSRC.optional(), note: z.string().max(200).optional() }).strict().optional(),
+    found_by: z.enum(["success_search", "failure_search"]), searches: z.array(z.string().min(3).max(200)).max(10).optional(),
+    idempotency_key: KEY_REQUIRED,
+  },
+}, async (args) => act({ name: "record_comparable", args, execute: async () => {
+  const sid = sprint();
+  if (!sid) throw new Error("NO_VENTURE: call begin_sprint or use_venture first");
+  const t = today(), errs = [];
+  const missingMatch = ["buyer", "channel", "price"].filter((k) => !args.matches[k]);
+  if (missingMatch.length) {
+    const has = ["buyer", "channel", "price"].filter((k) => args.matches[k]);
+    throw new Error(`NOT_COMPARABLE: "${args.name}" ${has.length ? `matches the idea on ${has.join(" and ")} only` : "does not match the idea"}. A comparable has the same kind of buyer, the same sales channel and a similar price range; leave this one out.`);
+  }
+  const fresh = (src, what) => { if (src && (src.retrieved_at > t || src.retrieved_at < dayBeforeYmd(t))) errs.push(`${what}: retrieved_at ${src.retrieved_at} must be today (${t}) or yesterday; cite only what this run retrieved`); };
+  if (args.launch_year.value !== null && !args.launch_year.source) errs.push(`launch_year ${args.launch_year.value} needs a source; record value null when it was not found`);
+  if (args.launch_year.value !== null && args.launch_year.value > Number(t.slice(0, 4))) errs.push("launch_year is in the future");
+  fresh(args.launch_year.source, "launch_year source");
+  if (args.status === "unknown") { if (!(args.searches ?? []).length) errs.push("status unknown needs the searches you ran"); }
+  else if (!args.status_source && !(args.status === "abandoned" && args.last_update)) errs.push(`status ${args.status} needs status_source: where it says so`);
+  fresh(args.status_source, "status_source");
+  if (args.last_update) {
+    fresh(args.last_update.source, "last_update source");
+    if (args.last_update.date > t) errs.push("last_update is in the future");
+    const months = CMP.monthsSince(args.last_update.date, t);
+    if (args.status === "abandoned" && months < CMP.ABANDONED_MONTHS) errs.push(`abandoned means no update in ${CMP.ABANDONED_MONTHS} months, but the last update found is ${months} months old (${args.last_update.date})`);
+    if (args.status === "active" && months >= CMP.ABANDONED_MONTHS) errs.push(`the last update found is ${months} months old (${args.last_update.date}): that is abandoned (no update in ${CMP.ABANDONED_MONTHS} months), not active`);
+  } else if (args.status === "abandoned") errs.push(`abandoned needs last_update: the date of the latest update found and its source (no update in ${CMP.ABANDONED_MONTHS} months)`);
+  for (const x of args.numbers ?? []) {
+    fresh(x.source, `${x.metric} source`);
+    if (x.metric === "other" && !x.label) errs.push("a number with metric other needs a label");
+    if (x.as_of > t) errs.push(`${x.metric}: as_of ${x.as_of} is after today`);
+    if (!CMP.numberInExcerpt(x.value, x.source.excerpt)) errs.push(`${x.metric} ${x.value}: the source excerpt does not contain that number. Record only numbers the source states, quoting it; leave a missing number out rather than estimating`);
+  }
+  if (args.paying_customers && args.paying_customers.evidence !== "unknown" && !args.paying_customers.source) errs.push(`paying_customers ${args.paying_customers.evidence} needs a source`);
+  fresh(args.paying_customers?.source, "paying_customers source");
+  if (errs.length) throw new Error(`INVALID comparable: ${errs.join("; ")}`);
+  const srcs = [args.status_source, args.last_update?.source, args.launch_year.source, args.paying_customers?.source, ...(args.numbers ?? []).map((x) => x.source)].filter(Boolean);
+  const urls = [...new Set(srcs.map((x) => x.url))];
+  const checks = await Promise.all(urls.map((u) => checkSource({ url: u, excerpt: srcs.find((x) => x.url === u)?.excerpt })));
+  const paying = args.paying_customers?.evidence === "yes" || (args.numbers ?? []).some((x) => x.metric === "revenue" && x.value > 0);
+  const evs = ventureEvents(sid);
+  const before = CMP.comparablesFrom(evs);
+  const { agent, idempotency_key, ...record } = args;
+  const prior = before.find((c) => CMP.comparableKey(c) === CMP.comparableKey(record));
+  const count = before.length + (prior ? 0 : 1);
+  return {
+    result: { recorded: true, name: args.name, status: args.status, paying, missing: CMP.KEY_METRICS.filter((k) => !(args.numbers ?? []).some((x) => x.metric === k)),
+      replaces: prior?.id ?? null, comparables: count, base_rate_ready: count >= CMP.MIN_FOR_BASE_RATE, sources_reachable: checks.filter((c) => c.http_status === 200).length },
+    request_echo: { ...record, numbers: record.numbers ?? [], source_checks: urls.map((u, i) => ({ url: u, ...checks[i] })) },
+    evidence: [{ type: "product", ref: args.url }, ...urls.map((u, i) => ({ type: "source", ref: u, ...(checks[i].http_status === 200 && checks[i].body_hash ? { hash: checks[i].body_hash } : {}) })), ...(args.searches ?? []).map((q) => ({ type: "search", ref: q }))],
+  };
+} }));
+
+server.registerTool("list_comparables", {
+  description: "Read-only. The comparables recorded for a venture (this chat's by default), the base rate computed from them (refused below 4 comparables), whether a search for failed products is on record, and the report's ready-made \"What happened to similar products\" section. Atlas passes it to the critic, evaluator and decision agents.",
+  inputSchema: { sprint_id: z.string().optional() },
+}, async ({ sprint_id }) => {
+  const id = sprint_id ?? sprint();
+  if (!id) return text({ venture: null, comparables: [], base_rate: CMP.baseRate([]) });
+  const evs = ventureEvents(id), list = CMP.comparablesFrom(evs), st = CMP.stepState(evs), br = CMP.baseRate(list);
+  return text({
+    venture: id, count: list.length, step_done: st.done, failure_search: st.failure_search,
+    base_rate: br,
+    comparables: list.map((c) => ({ id: c.id, name: c.name, url: c.url, status: c.status, launch_year: c.launch_year?.value ?? null, paying: c.paying, found_by: c.found_by,
+      buyer: c.buyer, channel: c.channel, price: c.price, numbers: (c.numbers ?? []).map((x) => ({ metric: x.metric, label: x.label, value: x.value, unit: x.unit, as_of: x.as_of, source: x.source?.url })),
+      last_update: c.last_update?.date ?? null })),
+    section: CMP.comparablesSection(list, br, st),
+  });
+});
+
 // ---------- evaluation (judgment layer) ----------
 
 const CRITERION_SCHEMA = z.object({
@@ -1091,16 +1189,22 @@ server.registerTool("record_critique", {
   if (!activeSprint) throw new Error("no active sprint — call begin_sprint before record_critique");
   // The shared validation pipeline (ADR-017): in a venture being validated, the substitution test comes before the
   // critique, so the critic can challenge it. A discovery run critiques a shortlist, not one idea, and is exempt.
+  if (opModeOf(activeSprint) === "validate" && store.getMeta(`sprint_purpose:${activeSprint}`) !== "discovery") {
+    // Comparables (ADR-019) come before the critique too, and a search for failed products must be on record.
+    const cs = CMP.stepState(store.events({ sprintId: activeSprint, limit: 100_000 }).filter((e) => e.sprint_id === activeSprint));
+    if (!cs.anything) throw new Error("PIPELINE_ORDER: record the comparables (record_comparable, or a \"Comparables\" finding when none were found) before the critique; follow validation_pipeline");
+    if (!cs.failure_search) throw new Error("PIPELINE_ORDER: no search for failed or abandoned comparables is on record. Search for them on purpose and record what was found (record_comparable with found_by \"failure_search\") or, if nothing, a \"Comparables (failures): ...\" finding with the searches run");
+  }
   if (opModeOf(activeSprint) === "validate" && store.getMeta(`sprint_purpose:${activeSprint}`) !== "discovery" && !latestSubstitution(activeSprint))
     throw new Error("PIPELINE_ORDER: record the substitution test (record_substitution) before the critique; follow validation_pipeline");
   // Validate evidence_refs point to real research findings in this sprint, or to its substitution test (ADR-015),
   // which the critic is asked to challenge too.
   const allResearch = store.events({ sprintId: activeSprint, limit: 100_000 })
-    .filter((e) => e.kind === "action" && ["record_research", "record_substitution"].includes(e.action) && e.lifecycle === "succeeded")
+    .filter((e) => e.kind === "action" && ["record_research", "record_substitution", "record_comparable"].includes(e.action) && e.lifecycle === "succeeded")
     .map((e) => e.id);
   const citedRefs = args.challenges.map((ch) => ch.evidence_ref).filter((r) => r);
   const unknown = citedRefs.filter((r) => !allResearch.includes(r));
-  if (unknown.length) throw new Error(`INVALID critique: unknown event IDs: ${unknown.join(", ")} — cite research findings (list_research) or the substitution test (list_substitution) of this venture`);
+  if (unknown.length) throw new Error(`INVALID critique: unknown event IDs: ${unknown.join(", ")} — cite research findings (list_research), comparables (list_comparables) or the substitution test (list_substitution) of this venture`);
   const byDimension = {};
   for (const ch of args.challenges) byDimension[ch.dimension] = (byDimension[ch.dimension] ?? 0) + 1;
   return {
@@ -1149,6 +1253,8 @@ server.registerTool("record_decision", {
     critique_ref: z.string().min(1).describe("Event ID of the record_critique event this decision synthesizes — required"),
     validation_experiments: z.array(VALIDATION_EXPERIMENT_SCHEMA).optional().describe("Required when outcome=VALIDATE CHEAPLY"),
     substitution_gap: z.string().max(600).optional().describe("Required for PROCEED when the substitution test says replaced: what the general-assistant attempt failed to do that buyers need"),
+    different_this_time: z.string().max(800).optional().describe("Required for PROCEED when most comparables failed: what is different this time, specifically"),
+    different_refs: z.array(z.string().min(8).max(80)).max(8).optional().describe("Research finding ids that support different_this_time"),
     idempotency_key: KEY_REQUIRED,
   },
 }, async (args) => act({ name: "record_decision", args, execute: () => {
@@ -1171,6 +1277,15 @@ server.registerTool("record_decision", {
   const subResult = sub?.payload?.result?.result ?? null;
   if (subResult === "replaced" && args.outcome === "PROCEED" && !(args.substitution_gap && args.substitution_gap.trim().length >= 30))
     throw new Error(`INVALID decision: the substitution test (${sub.id}) found a general AI assistant can do this job (replaced). PROCEED must name, in substitution_gap (at least 30 characters), what the attempt failed to do that buyers need; otherwise choose VALIDATE CHEAPLY, PIVOT or REJECT`);
+  // Comparables (ADR-019): once the step has run, the decision states the base rate (or that there is none), and
+  // PROCEED while most comparables failed must say what is different this time, citing findings.
+  const sprintEvents = allEvents.filter((e) => e.sprint_id === activeSprint);
+  if (CMP.stepState(sprintEvents).anything) {
+    const br = CMP.baseRate(CMP.comparablesFrom(sprintEvents));
+    const findingIds = sprintEvents.filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded").map((e) => e.id);
+    const problem = CMP.decisionProblem(args, br, findingIds);
+    if (problem) throw new Error(`INVALID decision: ${problem}`);
+  }
   // PROCEED-after-REJECT guard: if this sprint already has a REJECT decision, a new PROCEED
   // requires that a new record_evaluation was recorded AFTER the last REJECT event.
   // This prevents trivially overriding a rejection without re-evaluating the opportunity.
@@ -1192,7 +1307,8 @@ server.registerTool("record_decision", {
   const experiments = args.validation_experiments ?? [];
   return {
     result: { recorded: true, outcome: args.outcome, warnings },
-    request_echo: { idea: args.idea, outcome: args.outcome, rationale: args.rationale, evaluation_ref: args.evaluation_ref ?? null, critique_ref: args.critique_ref ?? null, validation_experiments: experiments, warnings },
+    request_echo: { idea: args.idea, outcome: args.outcome, rationale: args.rationale, evaluation_ref: args.evaluation_ref ?? null, critique_ref: args.critique_ref ?? null, validation_experiments: experiments, warnings,
+      ...(args.different_this_time ? { different_this_time: args.different_this_time, different_refs: args.different_refs ?? [] } : {}) },
     evidence,
   };
 } }));

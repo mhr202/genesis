@@ -50,6 +50,8 @@ export const KNOWN_TOOLS = new Set([
   "mcp__genesis-actions__record_substitution", "mcp__genesis-actions__list_substitution",
   // Data providers (ADR-018): data_lookup is research-only via gates.json; the two listings are read-only.
   "mcp__genesis-actions__data_lookup", "mcp__genesis-actions__list_data_providers", "mcp__genesis-actions__list_data_lookups",
+  // Comparables (ADR-019): record_comparable is research-only via gates.json; list_comparables is read-only.
+  "mcp__genesis-actions__record_comparable", "mcp__genesis-actions__list_comparables",
   // Phase 4.2: role agents may *request* a specialist. Review/activate/cancel/retire/list/get are Atlas-only
   // via gates.json and are deliberately absent here, so no definition can list them.
   "mcp__genesis-actions__request_specialist",
