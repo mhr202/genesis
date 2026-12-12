@@ -1,0 +1,78 @@
+{
+ "items": [
+  {
+   "tags": [
+    "sql-server",
+    "database-design",
+    "invoices"
+   ],
+   "is_answered": true,
+   "view_count": 67745,
+   "answer_count": 4,
+   "score": 56,
+   "creation_date": 1271805189,
+   "question_id": 2679333,
+   "link": "https://stackoverflow.com/questions/2679333/database-design-for-invoices-invoice-lines-revisions",
+   "title": "Database design for invoices, invoice lines &amp; revisions"
+  },
+  {
+   "tags": [
+    "stripe-payments",
+    "invoice"
+   ],
+   "is_answered": true,
+   "view_count": 7086,
+   "answer_count": 1,
+   "score": 7,
+   "creation_date": 1527248903,
+   "question_id": 50528527,
+   "link": "https://stackoverflow.com/questions/50528527/stripe-add-invoice-item-to-invoice",
+   "title": "Stripe: Add invoice item to invoice"
+  },
+  {
+   "tags": [
+    "node.js",
+    "stripe-payments"
+   ],
+   "is_answered": true,
+   "view_count": 860,
+   "answer_count": 2,
+   "score": 1,
+   "creation_date": 1691556547,
+   "question_id": 76864659,
+   "link": "https://stackoverflow.com/questions/76864659/stripe-creating-invoice-item-without-invoice-adding-invoice-item-into-new-invo",
+   "title": "Stripe: Creating invoice Item without invoice, adding invoice item into new invoice"
+  },
+  {
+   "tags": [
+    "stripe-payments"
+   ],
+   "is_answered": true,
+   "view_count": 1829,
+   "answer_count": 2,
+   "score": 3,
+   "creation_date": 1550280711,
+   "question_id": 54719034,
+   "link": "https://stackoverflow.com/questions/54719034/create-stripe-invoice-with-specific-invoice-items-excluding-pending-invoice-ite",
+   "title": "create stripe invoice with specific invoice items, excluding pending invoice items"
+  },
+  {
+   "tags": [
+    "vba",
+    "excel",
+    "invoice"
+   ],
+   "is_answered": true,
+   "view_count": 3540,
+   "answer_count": 1,
+   "score": 0,
+   "creation_date": 1519642516,
+   "question_id": 48986815,
+   "link": "https://stackoverflow.com/questions/48986815/copy-invoice-input-to-separate-sheet-save-the-invoice-as-pdf-reset-invoice-sh",
+   "title": "Copy invoice input to separate sheet, save the invoice as pdf &amp; reset invoice sheet"
+  }
+ ],
+ "has_more": true,
+ "quota_max": 300,
+ "quota_remaining": 298
+}

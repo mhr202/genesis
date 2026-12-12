@@ -19,6 +19,13 @@ rebuilt `plugin/` with your change; a test fails if it is stale.
 ## Good first contributions
 - **A tool.** A new action the agents can take, added to `mcp/actions.js` with its trust level in `gates.json`
   (start it as `gated`) and tests for its refusals.
+- **A data provider.** One file in `mcp/providers/` exporting the shape described at the top of
+  `mcp/providers/index.js` (copy `hackernews.js`), added to the list there. Use `requestJson` from
+  `mcp/providers/http.js` for the timeout, the single retry and back-off, and pace calls to the provider's published
+  limit. Record one real response, trimmed of usernames and email addresses, into `test/fixtures/providers/`, and add
+  tests to `test/data-providers.test.js` for reading it, a malformed response and a timeout. No test may touch the
+  network. Add a row to the table in `docs/PRIVACY.md` and the host to `network.hosts` in `scripts/build-plugin.js`.
+  A paid provider also needs `secrets()` so its keys are scrubbed, and its price checked against the provider's page.
 - **A playbook.** A skill under `.claude/skills/<name>/SKILL.md` that runs a repeatable job on the existing tools
   (`/genesis` is the example). Plugin skills are invoked as `/genesis:<name>`; `scripts/build-plugin.js` maps
   source skills to their plugin names.

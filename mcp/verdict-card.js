@@ -3,6 +3,8 @@
 // self-contained SVG (system fonts only, no external references). actions.js writes it, and a PNG when rsvg-convert
 // is installed. Nothing here touches the network.
 
+import * as DL from "./data-lookups.js";
+
 export const REPO = "github.com/mhr202/genesis";
 export const W = 1200, H = 630;
 
@@ -53,12 +55,12 @@ export function goalMath(incomeGoal, price) {
 const localYmd = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 // From the venture's events (and, for an idea found by /genesis:discover, its candidate and founder profile).
-export function collectCardData({ events, today, candidate = null, profile = null }) {
+export function collectCardData({ events, today, candidate = null, profile = null, measured = null }) {
   const ok = (a) => events.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
   const start = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload ?? {};
   const decision = ok("record_decision").at(-1), evaluation = ok("record_evaluation").at(-1), sub = ok("record_substitution").at(-1);
   const findings = ok("record_research");
-  const sourced = findings.filter((e) => (e.evidence ?? []).some((x) => x.type === "source")).length;
+  const sourced = findings.filter((e) => (e.evidence ?? []).some((x) => x.type === "source" || x.type === "measured")).length;
   const unsupported = findings.filter((e) => ["unsupported", "unknown"].includes(e.payload?.request_echo?.status)).length;
   const lines = [];
   if (sub) {
@@ -69,7 +71,9 @@ export function collectCardData({ events, today, candidate = null, profile = nul
   }
   if (candidate?.screen?.fit) lines.push({ kind: "fit", tone: candidate.screen.fit.score >= 4 ? "good" : candidate.screen.fit.score >= 3 ? "warn" : "bad", text: `Founder fit ${candidate.screen.fit.score}/5${candidate.score !== undefined ? ` · screen ${candidate.score}/100 for your profile` : ""}` });
   const goal = profile?.income_goal && candidate?.price ? goalMath(profile.income_goal, candidate.price) : null;
-  if (goal) lines.push({ kind: "goal", tone: "neutral", text: `Goal math: ${goal}` });
+  // Reachable buyers: a measured search volume when a lookup recorded one, otherwise said to be assumed.
+  const reach = measured ? `${Math.round(measured.searches_per_month).toLocaleString("en-US")} searches/mo for "${measured.keyword}" (measured ${measured.date})` : "reachable buyers assumed, not measured";
+  if (goal) lines.push({ kind: "goal", tone: "neutral", basis: measured ? "measured" : "assumed", text: `Goal math: ${goal} · ${reach}` });
   return {
     idea: String(start.idea ?? start.name ?? "Untitled idea").replace(/\s*\(from \S+ c\d+\)\s*$/, ""),
     verdict: decision ? (decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null) : null,
@@ -172,10 +176,19 @@ export function cardDataForVenture(store, sprintId, today) {
   const idea = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload?.idea ?? "";
   const link = /\(from (sprint-[A-Za-z0-9-]+) (c\d+)\)\s*$/.exec(idea);
   let candidate = null, profile = null;
+  let measured = DL.bestSearchVolume(DL.lookupRows(events));
   if (link) {
     const rec = store.events({ sprintId: link[1], limit: 100_000 }).filter((e) => e.sprint_id === link[1] && e.kind === "action" && e.action === "record_candidates" && e.lifecycle === "succeeded").at(-1);
     candidate = (rec?.payload?.result?.candidates ?? []).find((c) => c.id === link[2]) ?? null;
     try { profile = JSON.parse(store.getMeta(`sprint_profile:${link[1]}`) ?? "null"); } catch { profile = null; }
+    // An idea from discovery: a search volume measured during the signal hunt counts when the idea's own signals
+    // cite that lookup.
+    if (!measured && candidate) {
+      const parent = store.events({ sprintId: link[1], limit: 100_000 }).filter((e) => e.sprint_id === link[1]);
+      const cited = new Set(parent.filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded" && (candidate.signals ?? []).includes(e.id))
+        .flatMap((e) => (e.evidence ?? []).filter((x) => x.type === "measured").map((x) => x.ref)));
+      measured = DL.bestSearchVolume(DL.lookupRows(parent).filter((r) => cited.has(r.lookup_id)));
+    }
   }
-  return collectCardData({ events, today, candidate, profile });
+  return collectCardData({ events, today, candidate, profile, measured });
 }

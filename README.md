@@ -95,6 +95,8 @@ Put keys in a `.env` file in your project folder (see [.env.example](.env.exampl
 | `GENESIS_SENDER_NAME`, `GENESIS_SENDER_EMAIL` | Who outreach is sent as |
 | `STRIPE_SECRET_KEY` | Optional. A Stripe **test** key, for test-mode prices |
 | `NETLIFY_AUTH_TOKEN` | Optional. Lets a live venture's approved landing page go on the internet |
+| `GENESIS_DATA_PROVIDERS` | Optional. `free` lets research look up numbers from Hacker News, GitHub, npm and Stack Exchange (no keys). Off by default |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Optional, paid. Google search volume and cost per click from DataForSEO, about $0.09 a lookup. Atlas asks once per venture how much it may spend (nothing, $1, $3 or $5) |
 
 Live email goes through the Gmail connector you connect in Claude.
 
@@ -106,7 +108,8 @@ Live email goes through the Gmail connector you connect in Claude.
 - **Everything stays local** in `.genesis/` and `company/` in your project. Add both to that project's `.gitignore`
   if it's a git repository.
 - **What leaves your computer** is listed in [docs/PRIVACY.md](docs/PRIVACY.md): Stripe and Netlify only with your keys
-  and approval, plus a plain check of each web page a research finding cites.
+  and approval, plus a plain check of each web page a research finding cites, plus keywords sent to the data sources
+  you turn on (never your idea sentence or profile).
 - **Nothing runs in the background.** A venture moves only while a chat is working on it.
 
 ## Development

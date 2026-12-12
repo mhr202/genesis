@@ -41,7 +41,8 @@ be answered before any research: the server refuses research in a discovery vent
 and any conflict in it is resolved. **Do not proceed on silence.** If a card comes back empty or dismissed, ask again;
 never fill an answer in yourself. What the founder already said may pre-select an option, but they still confirm it.
 
-`ping`, then four AskUserQuestion calls, four questions each except the last:
+`ping`, then four AskUserQuestion calls, four questions each except the last. Between the third and the fourth, start
+the venture and check the data sources (below).
 1. **Commitment** (header "Commitment"): "Side hustle (a few hours a week)", "Part-time (about 20 hours a week)",
    "Full time". **Model** (header "Model"): "A business that sells something", "An open-source project (sustained by
    sponsors, support or a hosted version)", "Either". **Money to invest** (header "Invest"): "Nothing", "Up to $500",
@@ -60,13 +61,15 @@ never fill an answer in yourself. What the founder already said may pre-select a
    "Replace my salary", "No target". **Won't do** (header "Won't do", multiSelect): "Nothing", "Selling or sales
    outreach", "Phone or video calls", "Physical goods" (they can type others: on-call support, posting content in
    public, travel, licensed work). "Nothing" is an answer.
+   Then `begin_sprint` with name `Discovery <today>`, `idea` = a one-sentence profile, `purpose: "discovery"`,
+   `operating_mode: "validate"`, `run_mode: "simulated"`, `spend_cap_usd: 0`, and `list_data_providers`.
 4. **Business type** (header "Type", multiSelect): "Software", "A service", "An information product", "Any".
    **How far** (header "How far"): "Shortlist + validate the finalists (Recommended)", which is the most thorough and
    costs roughly four quick validations' worth of tokens; or "Shortlist only", about a third of that.
+   **Paid data** (only when `list_data_providers` returned a `paid_question`): its question, adding "for the signal
+   hunt only; screening and the finalists' validations stay free", with its four options in order.
 
-`begin_sprint` with name `Discovery <today>`, `idea` = a one-sentence profile, `purpose: "discovery"`,
-`operating_mode: "validate"`, `run_mode: "simulated"`, `spend_cap_usd: 0`. Then `record_profile` with the answers
-mapped:
+Then `record_profile` with the answers mapped:
 - **commitment:** `side`, `part_time` or `full_time`;
 - **model:** `commercial`, `open_source` or `either`;
 - **business_types;**
@@ -84,6 +87,11 @@ is and that `relax_first` names the constraint that would help most to relax. Th
 - **Relax:** record the profile again with that answer changed.
 - **Continue anyway:** record it again with `conflicts_acknowledged` set to the conflicts' ids.
 
+If the paid-data question was asked, record the answer with `configure_venture` and `paid_data_allowance_usd` (0, 1,
+3 or 5), even when it is no; the founder approves that call. Paid lookups then run during the signal hunt within that
+amount. Once the ideas are recorded the server refuses them, so screening stays free, and each finalist's validation
+is its own venture with no paid lookups.
+
 Research starts only when `record_profile` returns `ready: true`. Write `<venture>/profile.md` (the answers, any
 conflict and what the founder chose, the weights in plain words, today, how far).
 
@@ -97,6 +105,10 @@ folder, and these instructions:
 - Aim for 8 to 12 signals, specific enough to name a buyer ("practices post claim-appeal jobs weekly on Upwork"),
   not a trend ("AI is growing").
 - Send back the signals' event ids, each with one line on what it shows.
+- If data sources are on (`list_data_providers`), use them as the research method's "Measured data" section says:
+  search volume and cost per click for the jobs and tools you find (DataForSEO, only within the allowance), and Stack
+  Exchange, Hacker News, GitHub and npm for what developers ask for and what already exists. Cite each lookup with
+  `measured` in `record_research`.
 
 The three kinds:
 1. **Spending** (`Signal (spending):`): work people repeatedly hire freelancers or agencies for (job and gig
@@ -157,6 +169,9 @@ sees scores, and the evaluator never sees the critique.
    `question` starting `Incumbent (c<n>):`, giving who offers it, free, built in or paid, and the number of sellers
    found. It sends back, per idea: the finding's id, `offered` (`free`, `built_in`, `paid`, `none` or `unknown`), who,
    and the seller count. An idea already offered free or built in goes no further.
+   When the free data sources are on, the lookup may use GitHub and npm (free or open alternatives) and Stack Exchange
+   or Hacker News. Never a paid one: the server refuses paid lookups once the ideas are recorded, so screening stays
+   free.
 2. **Challenge.** One `critic` agent with the method, the profile, the passing ideas and the incumbent results, never
    any scores. It challenges ideas whose signals do not support them, generic ones, crowded ones, and ones beyond what
    the agents can deliver, and names any challenge that is fatal. It records the critique (`record_critique`, idea

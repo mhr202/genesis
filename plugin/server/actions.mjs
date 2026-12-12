@@ -505,17 +505,17 @@ var require_codegen = __commonJS({
         this.nodes = nodes;
       }
       render(opts) {
-        return this.nodes.reduce((code, n) => code + n.render(opts), "");
+        return this.nodes.reduce((code, n6) => code + n6.render(opts), "");
       }
       optimizeNodes() {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
-          const n = nodes[i].optimizeNodes();
-          if (Array.isArray(n))
-            nodes.splice(i, 1, ...n);
-          else if (n)
-            nodes[i] = n;
+          const n6 = nodes[i].optimizeNodes();
+          if (Array.isArray(n6))
+            nodes.splice(i, 1, ...n6);
+          else if (n6)
+            nodes[i] = n6;
           else
             nodes.splice(i, 1);
         }
@@ -525,16 +525,16 @@ var require_codegen = __commonJS({
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
-          const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          const n6 = nodes[i];
+          if (n6.optimizeNames(names, constants))
             continue;
-          subtractNames(names, n.names);
+          subtractNames(names, n6.names);
           nodes.splice(i, 1);
         }
         return nodes.length > 0 ? this : void 0;
       }
       get names() {
-        return this.nodes.reduce((names, n) => addNames(names, n.names), {});
+        return this.nodes.reduce((names, n6) => addNames(names, n6.names), {});
       }
     };
     var BlockNode = class extends ParentNode {
@@ -945,8 +945,8 @@ var require_codegen = __commonJS({
       endFunc() {
         return this._endBlockNode(Func);
       }
-      optimize(n = 1) {
-        while (n-- > 0) {
+      optimize(n6 = 1) {
+        while (n6-- > 0) {
           this._root.optimizeNodes();
           this._root.optimizeNames(this._root.names, this._constants);
         }
@@ -960,19 +960,19 @@ var require_codegen = __commonJS({
         this._nodes.push(node);
       }
       _endBlockNode(N1, N2) {
-        const n = this._currNode;
-        if (n instanceof N1 || N2 && n instanceof N2) {
+        const n6 = this._currNode;
+        if (n6 instanceof N1 || N2 && n6 instanceof N2) {
           this._nodes.pop();
           return this;
         }
         throw new Error(`CodeGen: not in block "${N2 ? `${N1.kind}/${N2.kind}` : N1.kind}"`);
       }
       _elseNode(node) {
-        const n = this._currNode;
-        if (!(n instanceof If)) {
+        const n6 = this._currNode;
+        if (!(n6 instanceof If)) {
           throw new Error('CodeGen: "else" without "if"');
         }
-        this._currNode = n.else = node;
+        this._currNode = n6.else = node;
         return this;
       }
       get _root() {
@@ -989,8 +989,8 @@ var require_codegen = __commonJS({
     };
     exports.CodeGen = CodeGen;
     function addNames(names, from) {
-      for (const n in from)
-        names[n] = (names[n] || 0) + (from[n] || 0);
+      for (const n6 in from)
+        names[n6] = (names[n6] || 0) + (from[n6] || 0);
       return names;
     }
     function addExprNames(names, from) {
@@ -1010,11 +1010,11 @@ var require_codegen = __commonJS({
           items.push(c);
         return items;
       }, []));
-      function replaceName(n) {
-        const c = constants[n.str];
-        if (c === void 0 || names[n.str] !== 1)
-          return n;
-        delete names[n.str];
+      function replaceName(n6) {
+        const c = constants[n6.str];
+        if (c === void 0 || names[n6.str] !== 1)
+          return n6;
+        delete names[n6.str];
         return c;
       }
       function canOptimize(e) {
@@ -1022,8 +1022,8 @@ var require_codegen = __commonJS({
       }
     }
     function subtractNames(names, from) {
-      for (const n in from)
-        names[n] = (names[n] || 0) - (from[n] || 0);
+      for (const n6 in from)
+        names[n6] = (names[n6] || 0) - (from[n6] || 0);
     }
     function not(x) {
       return typeof x == "boolean" || typeof x == "number" || x === null ? !x : (0, code_1._)`!${par(x)}`;
@@ -7816,18 +7816,18 @@ var ParseStatus = class _ParseStatus {
     if (this.value !== "aborted")
       this.value = "aborted";
   }
-  static mergeArray(status, results) {
+  static mergeArray(status2, results) {
     const arrayValue = [];
     for (const s of results) {
       if (s.status === "aborted")
         return INVALID;
       if (s.status === "dirty")
-        status.dirty();
+        status2.dirty();
       arrayValue.push(s.value);
     }
-    return { status: status.value, value: arrayValue };
+    return { status: status2.value, value: arrayValue };
   }
-  static async mergeObjectAsync(status, pairs) {
+  static async mergeObjectAsync(status2, pairs) {
     const syncPairs = [];
     for (const pair of pairs) {
       const key = await pair.key;
@@ -7837,9 +7837,9 @@ var ParseStatus = class _ParseStatus {
         value
       });
     }
-    return _ParseStatus.mergeObjectSync(status, syncPairs);
+    return _ParseStatus.mergeObjectSync(status2, syncPairs);
   }
-  static mergeObjectSync(status, pairs) {
+  static mergeObjectSync(status2, pairs) {
     const finalObject = {};
     for (const pair of pairs) {
       const { key, value } = pair;
@@ -7848,14 +7848,14 @@ var ParseStatus = class _ParseStatus {
       if (value.status === "aborted")
         return INVALID;
       if (key.status === "dirty")
-        status.dirty();
+        status2.dirty();
       if (value.status === "dirty")
-        status.dirty();
+        status2.dirty();
       if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
         finalObject[key.value] = value.value;
       }
     }
-    return { status: status.value, value: finalObject };
+    return { status: status2.value, value: finalObject };
   }
 };
 var INVALID = Object.freeze({
@@ -8315,7 +8315,7 @@ var ZodString = class _ZodString2 extends ZodType {
       });
       return INVALID;
     }
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -8329,7 +8329,7 @@ var ZodString = class _ZodString2 extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         if (input.data.length > check2.value) {
@@ -8342,7 +8342,7 @@ var ZodString = class _ZodString2 extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "length") {
         const tooBig = input.data.length > check2.value;
@@ -8368,7 +8368,7 @@ var ZodString = class _ZodString2 extends ZodType {
               message: check2.message
             });
           }
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "email") {
         if (!emailRegex.test(input.data)) {
@@ -8378,7 +8378,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "emoji") {
         if (!emojiRegex) {
@@ -8391,7 +8391,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "uuid") {
         if (!uuidRegex.test(input.data)) {
@@ -8401,7 +8401,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "nanoid") {
         if (!nanoidRegex.test(input.data)) {
@@ -8411,7 +8411,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cuid") {
         if (!cuidRegex.test(input.data)) {
@@ -8421,7 +8421,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cuid2") {
         if (!cuid2Regex.test(input.data)) {
@@ -8431,7 +8431,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "ulid") {
         if (!ulidRegex.test(input.data)) {
@@ -8441,7 +8441,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "url") {
         try {
@@ -8453,7 +8453,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "regex") {
         check2.regex.lastIndex = 0;
@@ -8465,7 +8465,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "trim") {
         input.data = input.data.trim();
@@ -8477,7 +8477,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: { includes: check2.value, position: check2.position },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "toLowerCase") {
         input.data = input.data.toLowerCase();
@@ -8491,7 +8491,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: { startsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "endsWith") {
         if (!input.data.endsWith(check2.value)) {
@@ -8501,7 +8501,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: { endsWith: check2.value },
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "datetime") {
         const regex = datetimeRegex(check2);
@@ -8512,7 +8512,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: "datetime",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "date") {
         const regex = dateRegex;
@@ -8523,7 +8523,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: "date",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "time") {
         const regex = timeRegex(check2);
@@ -8534,7 +8534,7 @@ var ZodString = class _ZodString2 extends ZodType {
             validation: "time",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "duration") {
         if (!durationRegex.test(input.data)) {
@@ -8544,7 +8544,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "ip") {
         if (!isValidIP(input.data, check2.version)) {
@@ -8554,7 +8554,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "jwt") {
         if (!isValidJWT(input.data, check2.alg)) {
@@ -8564,7 +8564,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "cidr") {
         if (!isValidCidr(input.data, check2.version)) {
@@ -8574,7 +8574,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "base64") {
         if (!base64Regex.test(input.data)) {
@@ -8584,7 +8584,7 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "base64url") {
         if (!base64urlRegex.test(input.data)) {
@@ -8594,13 +8594,13 @@ var ZodString = class _ZodString2 extends ZodType {
             code: ZodIssueCode.invalid_string,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input.data };
+    return { status: status2.value, value: input.data };
   }
   _regex(regex, validation, message) {
     return this.refinement((data) => regex.test(data), {
@@ -8876,7 +8876,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
       return INVALID;
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "int") {
         if (!util.isInteger(input.data)) {
@@ -8887,7 +8887,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             received: "float",
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
@@ -8901,7 +8901,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
@@ -8915,7 +8915,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             exact: false,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (floatSafeRemainder(input.data, check2.value) !== 0) {
@@ -8925,7 +8925,7 @@ var ZodNumber = class _ZodNumber extends ZodType {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "finite") {
         if (!Number.isFinite(input.data)) {
@@ -8934,13 +8934,13 @@ var ZodNumber = class _ZodNumber extends ZodType {
             code: ZodIssueCode.not_finite,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input.data };
+    return { status: status2.value, value: input.data };
   }
   gte(value, message) {
     return this.setLimit("min", value, true, errorUtil.toString(message));
@@ -9105,7 +9105,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
       return this._getInvalidInput(input);
     }
     let ctx = void 0;
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
         const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
@@ -9118,7 +9118,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
@@ -9131,7 +9131,7 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
             inclusive: check2.inclusive,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "multipleOf") {
         if (input.data % check2.value !== BigInt(0)) {
@@ -9141,13 +9141,13 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
             multipleOf: check2.value,
             message: check2.message
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
-    return { status: status.value, value: input.data };
+    return { status: status2.value, value: input.data };
   }
   _getInvalidInput(input) {
     const ctx = this._getOrReturnCtx(input);
@@ -9305,7 +9305,7 @@ var ZodDate = class _ZodDate extends ZodType {
       });
       return INVALID;
     }
-    const status = new ParseStatus();
+    const status2 = new ParseStatus();
     let ctx = void 0;
     for (const check2 of this._def.checks) {
       if (check2.kind === "min") {
@@ -9319,7 +9319,7 @@ var ZodDate = class _ZodDate extends ZodType {
             minimum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (check2.kind === "max") {
         if (input.data.getTime() > check2.value) {
@@ -9332,14 +9332,14 @@ var ZodDate = class _ZodDate extends ZodType {
             maximum: check2.value,
             type: "date"
           });
-          status.dirty();
+          status2.dirty();
         }
       } else {
         util.assertNever(check2);
       }
     }
     return {
-      status: status.value,
+      status: status2.value,
       value: new Date(input.data.getTime())
     };
   }
@@ -9525,7 +9525,7 @@ ZodVoid.create = (params) => {
 };
 var ZodArray = class _ZodArray extends ZodType {
   _parse(input) {
-    const { ctx, status } = this._processInputParams(input);
+    const { ctx, status: status2 } = this._processInputParams(input);
     const def = this._def;
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
@@ -9548,7 +9548,7 @@ var ZodArray = class _ZodArray extends ZodType {
           exact: true,
           message: def.exactLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.minLength !== null) {
@@ -9561,7 +9561,7 @@ var ZodArray = class _ZodArray extends ZodType {
           exact: false,
           message: def.minLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.maxLength !== null) {
@@ -9574,20 +9574,20 @@ var ZodArray = class _ZodArray extends ZodType {
           exact: false,
           message: def.maxLength.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (ctx.common.async) {
       return Promise.all([...ctx.data].map((item, i) => {
         return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i));
       })).then((result2) => {
-        return ParseStatus.mergeArray(status, result2);
+        return ParseStatus.mergeArray(status2, result2);
       });
     }
     const result = [...ctx.data].map((item, i) => {
       return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i));
     });
-    return ParseStatus.mergeArray(status, result);
+    return ParseStatus.mergeArray(status2, result);
   }
   get element() {
     return this._def.type;
@@ -9676,7 +9676,7 @@ var ZodObject = class _ZodObject extends ZodType {
       });
       return INVALID;
     }
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     const { shape, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever && this._def.unknownKeys === "strip")) {
@@ -9711,7 +9711,7 @@ var ZodObject = class _ZodObject extends ZodType {
             code: ZodIssueCode.unrecognized_keys,
             keys: extraKeys
           });
-          status.dirty();
+          status2.dirty();
         }
       } else if (unknownKeys === "strip") {
       } else {
@@ -9745,10 +9745,10 @@ var ZodObject = class _ZodObject extends ZodType {
         }
         return syncPairs;
       }).then((syncPairs) => {
-        return ParseStatus.mergeObjectSync(status, syncPairs);
+        return ParseStatus.mergeObjectSync(status2, syncPairs);
       });
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status2, pairs);
     }
   }
   get shape() {
@@ -10226,7 +10226,7 @@ function mergeValues(a, b) {
 }
 var ZodIntersection = class extends ZodType {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     const handleParsed = (parsedLeft, parsedRight) => {
       if (isAborted(parsedLeft) || isAborted(parsedRight)) {
         return INVALID;
@@ -10239,9 +10239,9 @@ var ZodIntersection = class extends ZodType {
         return INVALID;
       }
       if (isDirty(parsedLeft) || isDirty(parsedRight)) {
-        status.dirty();
+        status2.dirty();
       }
-      return { status: status.value, value: merged.data };
+      return { status: status2.value, value: merged.data };
     };
     if (ctx.common.async) {
       return Promise.all([
@@ -10279,7 +10279,7 @@ ZodIntersection.create = (left, right, params) => {
 };
 var ZodTuple = class _ZodTuple extends ZodType {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.array) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -10307,7 +10307,7 @@ var ZodTuple = class _ZodTuple extends ZodType {
         exact: false,
         type: "array"
       });
-      status.dirty();
+      status2.dirty();
     }
     const items = [...ctx.data].map((item, itemIndex) => {
       const schema = this._def.items[itemIndex] || this._def.rest;
@@ -10317,10 +10317,10 @@ var ZodTuple = class _ZodTuple extends ZodType {
     }).filter((x) => !!x);
     if (ctx.common.async) {
       return Promise.all(items).then((results) => {
-        return ParseStatus.mergeArray(status, results);
+        return ParseStatus.mergeArray(status2, results);
       });
     } else {
-      return ParseStatus.mergeArray(status, items);
+      return ParseStatus.mergeArray(status2, items);
     }
   }
   get items() {
@@ -10352,7 +10352,7 @@ var ZodRecord = class _ZodRecord extends ZodType {
     return this._def.valueType;
   }
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.object) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -10372,9 +10372,9 @@ var ZodRecord = class _ZodRecord extends ZodType {
       });
     }
     if (ctx.common.async) {
-      return ParseStatus.mergeObjectAsync(status, pairs);
+      return ParseStatus.mergeObjectAsync(status2, pairs);
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status2, pairs);
     }
   }
   get element() {
@@ -10405,7 +10405,7 @@ var ZodMap = class extends ZodType {
     return this._def.valueType;
   }
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.map) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -10432,11 +10432,11 @@ var ZodMap = class extends ZodType {
             return INVALID;
           }
           if (key.status === "dirty" || value.status === "dirty") {
-            status.dirty();
+            status2.dirty();
           }
           finalMap.set(key.value, value.value);
         }
-        return { status: status.value, value: finalMap };
+        return { status: status2.value, value: finalMap };
       });
     } else {
       const finalMap = /* @__PURE__ */ new Map();
@@ -10447,11 +10447,11 @@ var ZodMap = class extends ZodType {
           return INVALID;
         }
         if (key.status === "dirty" || value.status === "dirty") {
-          status.dirty();
+          status2.dirty();
         }
         finalMap.set(key.value, value.value);
       }
-      return { status: status.value, value: finalMap };
+      return { status: status2.value, value: finalMap };
     }
   }
 };
@@ -10465,7 +10465,7 @@ ZodMap.create = (keyType, valueType, params) => {
 };
 var ZodSet = class _ZodSet extends ZodType {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     if (ctx.parsedType !== ZodParsedType.set) {
       addIssueToContext(ctx, {
         code: ZodIssueCode.invalid_type,
@@ -10485,7 +10485,7 @@ var ZodSet = class _ZodSet extends ZodType {
           exact: false,
           message: def.minSize.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     if (def.maxSize !== null) {
@@ -10498,7 +10498,7 @@ var ZodSet = class _ZodSet extends ZodType {
           exact: false,
           message: def.maxSize.message
         });
-        status.dirty();
+        status2.dirty();
       }
     }
     const valueType = this._def.valueType;
@@ -10508,10 +10508,10 @@ var ZodSet = class _ZodSet extends ZodType {
         if (element.status === "aborted")
           return INVALID;
         if (element.status === "dirty")
-          status.dirty();
+          status2.dirty();
         parsedSet.add(element.value);
       }
-      return { status: status.value, value: parsedSet };
+      return { status: status2.value, value: parsedSet };
     }
     const elements = [...ctx.data.values()].map((item, i) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i)));
     if (ctx.common.async) {
@@ -10842,15 +10842,15 @@ var ZodEffects = class extends ZodType {
     return this._def.schema._def.typeName === ZodFirstPartyTypeKind.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
   }
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     const effect = this._def.effect || null;
     const checkCtx = {
       addIssue: (arg) => {
         addIssueToContext(ctx, arg);
         if (arg.fatal) {
-          status.abort();
+          status2.abort();
         } else {
-          status.dirty();
+          status2.dirty();
         }
       },
       get path() {
@@ -10862,7 +10862,7 @@ var ZodEffects = class extends ZodType {
       const processed = effect.transform(ctx.data, checkCtx);
       if (ctx.common.async) {
         return Promise.resolve(processed).then(async (processed2) => {
-          if (status.value === "aborted")
+          if (status2.value === "aborted")
             return INVALID;
           const result = await this._def.schema._parseAsync({
             data: processed2,
@@ -10873,12 +10873,12 @@ var ZodEffects = class extends ZodType {
             return INVALID;
           if (result.status === "dirty")
             return DIRTY(result.value);
-          if (status.value === "dirty")
+          if (status2.value === "dirty")
             return DIRTY(result.value);
           return result;
         });
       } else {
-        if (status.value === "aborted")
+        if (status2.value === "aborted")
           return INVALID;
         const result = this._def.schema._parseSync({
           data: processed,
@@ -10889,7 +10889,7 @@ var ZodEffects = class extends ZodType {
           return INVALID;
         if (result.status === "dirty")
           return DIRTY(result.value);
-        if (status.value === "dirty")
+        if (status2.value === "dirty")
           return DIRTY(result.value);
         return result;
       }
@@ -10914,17 +10914,17 @@ var ZodEffects = class extends ZodType {
         if (inner.status === "aborted")
           return INVALID;
         if (inner.status === "dirty")
-          status.dirty();
+          status2.dirty();
         executeRefinement(inner.value);
-        return { status: status.value, value: inner.value };
+        return { status: status2.value, value: inner.value };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((inner) => {
           if (inner.status === "aborted")
             return INVALID;
           if (inner.status === "dirty")
-            status.dirty();
+            status2.dirty();
           return executeRefinement(inner.value).then(() => {
-            return { status: status.value, value: inner.value };
+            return { status: status2.value, value: inner.value };
           });
         });
       }
@@ -10942,13 +10942,13 @@ var ZodEffects = class extends ZodType {
         if (result instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
         }
-        return { status: status.value, value: result };
+        return { status: status2.value, value: result };
       } else {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
           if (!isValid(base))
             return INVALID;
           return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
-            status: status.value,
+            status: status2.value,
             value: result
           }));
         });
@@ -11127,7 +11127,7 @@ var ZodBranded = class extends ZodType {
 };
 var ZodPipeline = class _ZodPipeline extends ZodType {
   _parse(input) {
-    const { status, ctx } = this._processInputParams(input);
+    const { status: status2, ctx } = this._processInputParams(input);
     if (ctx.common.async) {
       const handleAsync = async () => {
         const inResult = await this._def.in._parseAsync({
@@ -11138,7 +11138,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
         if (inResult.status === "aborted")
           return INVALID;
         if (inResult.status === "dirty") {
-          status.dirty();
+          status2.dirty();
           return DIRTY(inResult.value);
         } else {
           return this._def.out._parseAsync({
@@ -11158,7 +11158,7 @@ var ZodPipeline = class _ZodPipeline extends ZodType {
       if (inResult.status === "aborted")
         return INVALID;
       if (inResult.status === "dirty") {
-        status.dirty();
+        status2.dirty();
         return {
           status: "dirty",
           value: inResult.value
@@ -17562,8 +17562,8 @@ var UrlElicitationRequiredError = class extends McpError {
 };
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
-function isTerminal(status) {
-  return status === "completed" || status === "failed" || status === "cancelled";
+function isTerminal(status2) {
+  return status2 === "completed" || status2 === "failed" || status2 === "cancelled";
 }
 
 // node_modules/zod-to-json-schema/dist/esm/Options.js
@@ -19805,8 +19805,8 @@ var Protocol = class {
         }
         return task;
       },
-      storeTaskResult: async (taskId, status, result) => {
-        await taskStore.storeTaskResult(taskId, status, result, sessionId);
+      storeTaskResult: async (taskId, status2, result) => {
+        await taskStore.storeTaskResult(taskId, status2, result, sessionId);
         const task = await taskStore.getTask(taskId, sessionId);
         if (task) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -19822,15 +19822,15 @@ var Protocol = class {
       getTaskResult: (taskId) => {
         return taskStore.getTaskResult(taskId, sessionId);
       },
-      updateTaskStatus: async (taskId, status, statusMessage) => {
+      updateTaskStatus: async (taskId, status2, statusMessage) => {
         const task = await taskStore.getTask(taskId, sessionId);
         if (!task) {
           throw new McpError(ErrorCode.InvalidParams, `Task "${taskId}" not found - it may have been cleaned up`);
         }
         if (isTerminal(task.status)) {
-          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task.status}" to "${status}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
+          throw new McpError(ErrorCode.InvalidParams, `Cannot update task "${taskId}" from terminal status "${task.status}" to "${status2}". Terminal states (completed, failed, cancelled) cannot transition to other states.`);
         }
-        await taskStore.updateTaskStatus(taskId, status, statusMessage, sessionId);
+        await taskStore.updateTaskStatus(taskId, status2, statusMessage, sessionId);
         const updatedTask = await taskStore.getTask(taskId, sessionId);
         if (updatedTask) {
           const notification = TaskStatusNotificationSchema.parse({
@@ -21801,11 +21801,11 @@ function syllables(word) {
   return Math.max(1, m ? m.length : 1);
 }
 function readingGrade(text2) {
-  const words = wordsOf(text2).filter((w) => !/^\d+$/.test(w));
-  if (!words.length) return 0;
+  const words2 = wordsOf(text2).filter((w) => !/^\d+$/.test(w));
+  if (!words2.length) return 0;
   const sentences = Math.max(1, (String(text2).match(/[.!?]+(\s|$)/g) ?? []).length + String(text2).split(/\n\s*\n/).filter((p) => p.trim() && !/[.!?]\s*$/.test(p.trim())).length);
-  const syl = words.reduce((n, w) => n + syllables(w), 0);
-  return Math.round((0.39 * (words.length / sentences) + 11.8 * (syl / words.length) - 15.59) * 10) / 10;
+  const syl = words2.reduce((n6, w) => n6 + syllables(w), 0);
+  return Math.round((0.39 * (words2.length / sentences) + 11.8 * (syl / words2.length) - 15.59) * 10) / 10;
 }
 var DEFAULT_POLICY = Object.freeze({
   schema: POLICY_SCHEMA,
@@ -21884,10 +21884,10 @@ function recordSend(ledger, s) {
 var resolver = new dns.Resolver({ timeout: 2500, tries: 1 });
 function digOnce(type, name) {
   return new Promise((resolve) => execFile("dig", ["+noall", "+comments", "+answer", "+time=3", "+tries=1", type, name], { timeout: 8e3 }, (err5, out) => {
-    const s = String(out ?? ""), status = /status: (\w+)/.exec(s)?.[1] ?? null;
-    if (err5 && !status) return resolve(null);
+    const s = String(out ?? ""), status2 = /status: (\w+)/.exec(s)?.[1] ?? null;
+    if (err5 && !status2) return resolve(null);
     const answers = s.split("\n").filter((l) => l && !l.startsWith(";")).map((l) => l.split(/\s+/)).filter((p) => p[3] === type).map((p) => p.slice(4).join(" "));
-    resolve(status ? { status, answers } : null);
+    resolve(status2 ? { status: status2, answers } : null);
   }));
 }
 async function dig(type, name) {
@@ -21975,7 +21975,7 @@ function reviewOutgoing(msg, ctx = {}) {
   if (policy.no_dashes && DASHES.test(subj)) add("no_dashes_subject", "fail", "subject contains a hyphen or dash (house style)");
   if (/^(re|fwd?):/i.test(subj.trim())) add("honest_subject", "fail", "a first email must not pretend to be a reply or forward");
   if ((ctx.batch ?? []).filter((m) => m.subject === subj).length > 1) add("unique_subject", "warn", "another email in this batch has the same subject");
-  const { n, g } = contentChecks(msg, text2, signature, policy, add, policy.words);
+  const { n: n6, g } = contentChecks(msg, text2, signature, policy, add, policy.words);
   const facts = msg.facts ?? [];
   if (!facts.length) add("grounded_fact", "fail", "no sourced fact backs the personal opening");
   else {
@@ -21993,12 +21993,12 @@ function reviewOutgoing(msg, ctx = {}) {
     if (!new RegExp(`^(hi|hello|hey|dear) ${first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z\xC0-\xFF])`, "i").test(text2.trim())) add("greeting_name", "warn", `addressed to ${msg.person_name} but the greeting does not use their name`);
   }
   const fails = checks.filter((c) => c.level === "fail");
-  return { pass: fails.length === 0, fails: fails.length, warns: checks.filter((c) => c.level === "warn").length, words: n, grade: g, checks };
+  return { pass: fails.length === 0, fails: fails.length, warns: checks.filter((c) => c.level === "warn").length, words: n6, grade: g, checks };
 }
 var normSpace = (s) => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-function contentChecks(msg, text2, signature, policy, add, words) {
-  const n = wordsOf(text2).length;
-  if (n < words.min || n > words.max) add("length", n > words.max + 25 ? "fail" : "warn", `${n} words (bar ${words.min} to ${words.max})`);
+function contentChecks(msg, text2, signature, policy, add, words2) {
+  const n6 = wordsOf(text2).length;
+  if (n6 < words2.min || n6 > words2.max) add("length", n6 > words2.max + 25 ? "fail" : "warn", `${n6} words (bar ${words2.min} to ${words2.max})`);
   const g = readingGrade(text2);
   if (g > policy.grade_max) add("reading_level", "warn", `grade ${g} (aim for ${policy.grade_max} or below)`);
   if (policy.no_dashes && DASHES.test(text2)) add("no_dashes_body", "fail", `body contains a hyphen or dash (house style): "${(text2.match(/\S*[-‐-―]\S*/) ?? [""])[0]}"`);
@@ -22014,7 +22014,7 @@ function contentChecks(msg, text2, signature, policy, add, words) {
     if (!policy.postal_address) add("postal_address", "fail", "policy requires a postal address and none is set: the founder must add one to company/outreach/policy.json");
     else if (!normSpace(msg.body).includes(normSpace(policy.postal_address))) add("postal_address", "fail", "the postal address from policy.json is missing from the footer");
   }
-  return { n, g };
+  return { n: n6, g };
 }
 var FOLLOW_UP_WORDS = Object.freeze({ min: 25, max: 90 });
 
@@ -22486,9 +22486,9 @@ var Store = class {
   // rowid in constant time, but asking for both in one SELECT costs a full table scan (measured 2.17 ms at
   // 100,000 events against 0.06 ms for the pair).
   head() {
-    const n = this.db.prepare("SELECT COUNT(*) n FROM events").get().n;
+    const n6 = this.db.prepare("SELECT COUNT(*) n FROM events").get().n;
     const m = this.db.prepare("SELECT seq FROM events ORDER BY seq DESC LIMIT 1").get();
-    return { events: n, last_seq: m ? m.seq : 0 };
+    return { events: n6, last_seq: m ? m.seq : 0 };
   }
   // Phase 4.9 finding S-VIS-1. Mission Control's scan (mcp/missioncontrol.js:scan) reads kind:"lifecycle" rows
   // only, so the OUTCOME of a tool call — which lives on the call's kind:"action" row — was not in any
@@ -22653,10 +22653,10 @@ var Store = class {
     });
   }
   // Fenced: only the holder of the current attempt may finish. Returns false when fenced out.
-  idempotencyFinish(key, attempt, status, result, eventId) {
-    if (!["succeeded", "failed", "uncertain"].includes(status)) throw new ValidationError("status must be succeeded|failed|uncertain");
+  idempotencyFinish(key, attempt, status2, result, eventId) {
+    if (!["succeeded", "failed", "uncertain"].includes(status2)) throw new ValidationError("status must be succeeded|failed|uncertain");
     return this.tx(() => {
-      const r = this.db.prepare("UPDATE idempotency SET status=?, result=?, event_id=?, updated_at=? WHERE key=? AND status='in_progress' AND attempts=?").run(status, JSON.stringify(result ?? null), eventId ?? null, nowIso(), key, attempt);
+      const r = this.db.prepare("UPDATE idempotency SET status=?, result=?, event_id=?, updated_at=? WHERE key=? AND status='in_progress' AND attempts=?").run(status2, JSON.stringify(result ?? null), eventId ?? null, nowIso(), key, attempt);
       return r.changes === 1;
     });
   }
@@ -22814,13 +22814,13 @@ var Store = class {
         } catch {
           parsed = null;
         }
-        let derivedId = null, status = "raw";
+        let derivedId = null, status2 = "raw";
         if (parsed) {
           try {
             const spec = deriveEvent(parsed, { sprintId, ref: `${base}#${lineNo}`, hash });
             if (spec) {
               derivedId = this.appendInTx(spec).id;
-              status = "derived";
+              status2 = "derived";
             }
           } catch (e) {
             if (!(e instanceof ValidationError)) throw e;
@@ -22831,11 +22831,11 @@ var Store = class {
               evidence: [{ type: "legacy", ref: `${base}#${lineNo}`, hash }],
               payload: { message: "legacy line could not be derived", error: e.message }
             });
-            status = "undecodable";
+            status2 = "undecodable";
           }
-        } else status = "undecodable";
+        } else status2 = "undecodable";
         this.db.prepare("INSERT INTO legacy_events (source_file, line_no, raw, sha256, derived_event_id, imported_at) VALUES (?,?,?,?,?,?)").run(abs, lineNo, raw, hash, derivedId, nowIso());
-        return status;
+        return status2;
       });
       if (done === "skipped") stats.skipped++;
       else if (done === "drifted") {
@@ -22882,8 +22882,8 @@ var Store = class {
     const all = sprintId ? whole.filter((e) => e.sprint_id === sprintId) : whole;
     const latestVerification = /* @__PURE__ */ new Map();
     for (const ev of all) if (ev.kind === "verification") latestVerification.set(ev.causation_id, ev.verification);
-    const money2 = () => Object.fromEntries(MODES.map((m) => [m, Object.fromEntries(VERIFICATIONS.map((v) => [v, 0]))]));
-    const revenueC = money2(), spendC = money2();
+    const money3 = () => Object.fromEntries(MODES.map((m) => [m, Object.fromEntries(VERIFICATIONS.map((v) => [v, 0]))]));
+    const revenueC = money3(), spendC = money3();
     const customers = { simulated: /* @__PURE__ */ new Set(), test: /* @__PURE__ */ new Set(), live: /* @__PURE__ */ new Set() };
     const explain = { revenue: [], spend: [] };
     for (const ev of all) {
@@ -23000,16 +23000,16 @@ var Store = class {
   // caller passes it.
   exportJsonl(outPath, { pageSize } = {}) {
     const fd = fs4.openSync(outPath, "w");
-    let n = 0;
+    let n6 = 0;
     try {
       for (const page2 of this.eventPages(pageSize ? { pageSize } : {})) {
         fs4.writeSync(fd, page2.map((r) => JSON.stringify(r)).join("\n") + "\n");
-        n += page2.length;
+        n6 += page2.length;
       }
     } finally {
       fs4.closeSync(fd);
     }
-    return n;
+    return n6;
   }
 };
 function parseRow(r) {
@@ -23129,6 +23129,10 @@ var KNOWN_TOOLS = /* @__PURE__ */ new Set([
   // The substitution test (ADR-015): the substitution agent records it; the critic and decision agents read it.
   "mcp__genesis-actions__record_substitution",
   "mcp__genesis-actions__list_substitution",
+  // Data providers (ADR-018): data_lookup is research-only via gates.json; the two listings are read-only.
+  "mcp__genesis-actions__data_lookup",
+  "mcp__genesis-actions__list_data_providers",
+  "mcp__genesis-actions__list_data_lookups",
   // Phase 4.2: role agents may *request* a specialist. Review/activate/cancel/retire/list/get are Atlas-only
   // via gates.json and are deliberately absent here, so no definition can list them.
   "mcp__genesis-actions__request_specialist",
@@ -23410,13 +23414,13 @@ function readDefs(dir, activation, { skipDir = null } = {}) {
   walk(dir, 0);
   return out;
 }
-function injectMaxTurns(src, n) {
-  if (!Number.isInteger(n) || n < 1 || n > 1e3) throw new Error(`maxTurns must be an integer in 1..1000, got ${n}`);
+function injectMaxTurns(src, n6) {
+  if (!Number.isInteger(n6) || n6 < 1 || n6 > 1e3) throw new Error(`maxTurns must be an integer in 1..1000, got ${n6}`);
   const m = /^(---\r?\n[\s\S]*?)(\r?\n---\r?\n)/.exec(src);
   if (!m) throw new Error("missing frontmatter block");
   if (/^maxTurns:/m.test(m[1])) throw new Error("definition already carries maxTurns");
   return m[1] + `
-maxTurns: ${n}` + src.slice(m[1].length);
+maxTurns: ${n6}` + src.slice(m[1].length);
 }
 function stripInjectedMaxTurns(src) {
   const m = /^(---\r?\n[\s\S]*?)(\r?\nmaxTurns: \d+)(\r?\n---\r?\n)/.exec(src);
@@ -25239,7 +25243,7 @@ function disagreementPressure(store2, msgs, { policy = DEFAULT_POLICY3, sprintId
     limit: policy.max_unresolved_disagreements,
     at_limit: unresolved.length >= policy.max_unresolved_disagreements,
     message_ids: unresolved.map((m) => m.message_id),
-    by_agent: [...byAgent].map(([agent, n]) => ({ agent, disagreements: n })),
+    by_agent: [...byAgent].map(([agent, n6]) => ({ agent, disagreements: n6 })),
     resolved_after_seq: lastMarkerSeq >= 0 ? lastMarkerSeq : null,
     resolution_marker: marker3,
     unsupported: withoutEvidence
@@ -26344,8 +26348,8 @@ function threadGuards(store2, m, { policy, msgPolicy: msgPolicy2 = DEFAULT_POLIC
     const k = `${x.sender?.address}|${x.body_sha256}`;
     bySender.set(k, (bySender.get(k) ?? 0) + 1);
   }
-  const rep = [...bySender.entries()].filter(([, n]) => n >= policy.repeated_response_threshold);
-  if (rep.length) out.push(`repeated identical message(s) in thread ${m.thread_id}: ${rep.map(([k, n]) => `${k.split("|")[0]} \xD7${n}`).join(", ")} (repeated_response_threshold ${policy.repeated_response_threshold}); a loop is suspected`);
+  const rep = [...bySender.entries()].filter(([, n6]) => n6 >= policy.repeated_response_threshold);
+  if (rep.length) out.push(`repeated identical message(s) in thread ${m.thread_id}: ${rep.map(([k, n6]) => `${k.split("|")[0]} \xD7${n6}`).join(", ")} (repeated_response_threshold ${policy.repeated_response_threshold}); a loop is suspected`);
   const pressure = disagreementPressure(store2, msgs, { policy: msgPolicy2, sprintId, taskId: m.task_id });
   if (pressure.at_limit) out.push(`thread ${m.thread_id} holds ${pressure.unresolved} unresolved disagreement(s) (${pressure.message_ids.join(", ")}) with no escalation or completion after them, which reaches max_unresolved_disagreements ${pressure.limit}${pressure.unsupported.length ? `; ${pressure.unsupported.length} of them cite no evidence (${pressure.unsupported.join(", ")})` : ""}; restating a position does not resolve it \u2014 call escalate with the disputed question, each side's position and evidence, what has already been tried, and a recommended next action`);
   const escalations = collab?.escalations ?? listEscalations(store2, { sprintId });
@@ -26628,7 +26632,7 @@ var WONT_DO_LABELS = { selling: "selling or sales outreach", calls: "phone or vi
 var KIND_TYPE = { tool: "software", software: "software", service: "service", information: "information", other: "other" };
 var TYPE_LABELS = { software: "software", service: "a service", information: "an information product", other: "another kind of business" };
 var COMMITMENT_LABELS = { side: "a side hustle (a few hours a week)", part_time: "part-time hours", full_time: "full-time hours" };
-var fmt$ = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+var fmt$ = (n6) => `$${Math.round(n6).toLocaleString("en-US")}`;
 var noAudience = (p) => !(p.reach ?? []).length || (p.reach ?? []).every((r) => /\b(nobody|no one|none|no audience|nobody yet)\b/i.test(r));
 function profileConflicts(p) {
   const c = [];
@@ -26673,9 +26677,9 @@ function profileConflicts(p) {
   return c;
 }
 function relaxFirst(conflicts) {
-  const n = /* @__PURE__ */ new Map();
-  for (const c of conflicts) n.set(c.relax.constraint, (n.get(c.relax.constraint) ?? 0) + 1);
-  const best = [...n.entries()].sort((a, b) => b[1] - a[1])[0];
+  const n6 = /* @__PURE__ */ new Map();
+  for (const c of conflicts) n6.set(c.relax.constraint, (n6.get(c.relax.constraint) ?? 0) + 1);
+  const best = [...n6.entries()].sort((a, b) => b[1] - a[1])[0];
   return best ? conflicts.find((c) => c.relax.constraint === best[0]).relax : null;
 }
 function screenWeights(p = {}) {
@@ -26884,7 +26888,520 @@ function fitSummary(list, profile, stage) {
     if (closest) lines.push(`Closest, but it does not fit: "${closest.title}". It ${closest.breaks.join("; it ")}. It would fit with ${closest.change.join(" and ")}.`);
     lines.push(top ? `Rerun discovery with ${top.constraint} relaxed, or narrow it to one field you know best.` : "Rerun discovery narrowed to one field you know best.");
   } else if (top) lines.push(`${fits.length} ${fits.length === 1 ? "idea fits" : "ideas fit"}. ${filtered.length} did not fit your constraints; most were blocked by ${top.constraint}.`);
-  return { nothing_fits: nothing, fits: fits.length, filtered: filtered.length, incumbent_offered: incumbents, top_blocker: top, blockers: ranked.map(([k, n]) => ({ constraint: CONSTRAINT_LABEL(k, profile), ideas_blocked: n })), closest, message: lines.join(" ") };
+  return { nothing_fits: nothing, fits: fits.length, filtered: filtered.length, incumbent_offered: incumbents, top_blocker: top, blockers: ranked.map(([k, n6]) => ({ constraint: CONSTRAINT_LABEL(k, profile), ideas_blocked: n6 })), closest, message: lines.join(" ") };
+}
+
+// mcp/providers/http.js
+var USER_AGENT = "genesis-research (+https://github.com/mhr202/genesis)";
+var ProviderError = class extends Error {
+  // kind: timeout | network | rate_limited | server | refused | malformed | auth | funds
+  // chargeUnknown: a paid request may have been charged even though no answer came back.
+  constructor(provider, message, { kind = "refused", waitS = null, chargeUnknown = false, costUsd = null } = {}) {
+    super(`${provider}: ${message}`);
+    this.provider = provider;
+    this.kind = kind;
+    this.waitS = waitS;
+    this.chargeUnknown = chargeUnknown;
+    this.costUsd = costUsd;
+  }
+};
+var envNum = (k) => {
+  const v = Number(process.env[k]);
+  return Number.isFinite(v) && v >= 0 ? v : null;
+};
+var timeoutMs = (dflt) => envNum("GENESIS_PROVIDER_TIMEOUT_MS") ?? dflt;
+var pace = () => envNum("GENESIS_PROVIDER_PACE") ?? 1;
+var sleep2 = (ms2) => new Promise((r) => setTimeout(r, ms2 * pace()));
+var MAX_WAIT_S = 15;
+var nextSlot = /* @__PURE__ */ new Map();
+async function paced(provider, minIntervalMs) {
+  const now = Date.now(), at = Math.max(now, nextSlot.get(provider) ?? 0);
+  if ((at - now) / 1e3 > MAX_WAIT_S) throw new ProviderError(provider, `too many lookups in a short time; try again in ${Math.ceil((at - now) / 1e3)} seconds`, { kind: "rate_limited" });
+  nextSlot.set(provider, at + minIntervalMs * pace());
+  if (at > now) await sleep2(at - now);
+}
+function holdUntil(provider, epochMs) {
+  if (epochMs > (nextSlot.get(provider) ?? 0)) nextSlot.set(provider, epochMs);
+}
+var waitFromHeaders = (h) => {
+  const ra = Number(h.get("retry-after"));
+  if (Number.isFinite(ra) && ra >= 0) return ra;
+  const reset = Number(h.get("x-ratelimit-reset"));
+  if (Number.isFinite(reset) && reset > 0) return Math.max(0, Math.ceil(reset - Date.now() / 1e3));
+  return null;
+};
+async function requestJson(provider, url, { method = "GET", headers = {}, body, timeout = 1e4, fetch: f = globalThis.fetch, paid = false, check: check2 = null } = {}) {
+  const once = async () => {
+    let res;
+    try {
+      res = await f(url, { method, headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...headers }, body, redirect: "follow", signal: AbortSignal.timeout(timeoutMs(timeout)) });
+    } catch (e) {
+      if (e?.name === "TimeoutError" || e?.name === "AbortError") throw new ProviderError(provider, `timed out after ${Math.round(timeoutMs(timeout) / 100) / 10}s`, { kind: "timeout", chargeUnknown: paid });
+      throw new ProviderError(provider, "could not be reached (network error)", { kind: "network", chargeUnknown: paid });
+    }
+    if (res.status === 401) throw new ProviderError(provider, "refused the credentials (HTTP 401)", { kind: "auth" });
+    if (res.status === 402) throw new ProviderError(provider, "says payment is required (HTTP 402): the account needs funds", { kind: "funds" });
+    const remaining = res.headers.get("x-ratelimit-remaining");
+    if (res.status === 429 || res.status === 403 && (remaining === "0" || res.headers.get("retry-after"))) {
+      throw new ProviderError(provider, `refused: rate limit reached (HTTP ${res.status})`, { kind: "rate_limited", waitS: waitFromHeaders(res.headers) ?? 5 });
+    }
+    if (res.status >= 500) throw new ProviderError(provider, `had a server error (HTTP ${res.status})`, { kind: "server", waitS: waitFromHeaders(res.headers) ?? 2 });
+    let text2;
+    try {
+      text2 = await res.text();
+    } catch {
+      throw new ProviderError(provider, "dropped the connection while answering", { kind: "network", chargeUnknown: paid });
+    }
+    let json;
+    try {
+      json = JSON.parse(text2);
+    } catch {
+      throw new ProviderError(provider, `returned a response Genesis could not read (HTTP ${res.status}, not JSON)`, { kind: "malformed" });
+    }
+    if (check2) {
+      const refusal2 = check2(json, res);
+      if (refusal2) throw refusal2;
+    }
+    if (res.status >= 400) throw new ProviderError(provider, `refused the request (HTTP ${res.status})`, { kind: "refused" });
+    return json;
+  };
+  try {
+    return await once();
+  } catch (e) {
+    if (!(e instanceof ProviderError)) throw new ProviderError(provider, `failed: ${String(e?.message ?? e).slice(0, 120)}`, { kind: "refused" });
+    const retryable = e.kind === "rate_limited" || e.kind === "server" || e.kind === "network" && !paid;
+    if (!retryable) throw e;
+    const wait = e.waitS ?? 1;
+    if (wait > MAX_WAIT_S) throw new ProviderError(provider, `${e.message.replace(`${provider}: `, "")}; it asks Genesis to wait ${wait} seconds, so this lookup was skipped`, { kind: e.kind });
+    await sleep2(wait * 1e3);
+    return once();
+  }
+}
+
+// mcp/providers/dataforseo.js
+var URL_LIVE = "https://api.dataforseo.com/v3/keywords_data/google_ads/search_volume/live";
+var PRICE_PER_CALL_USD = 0.09;
+var n = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+var LOCATION_CODES = { US: 2840 };
+var countryName = (iso) => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(iso);
+  } catch {
+    return null;
+  }
+};
+var credentials = (env) => ({ login: String(env.DATAFORSEO_LOGIN ?? ""), password: String(env.DATAFORSEO_PASSWORD ?? "") });
+function refusal(code, message, cost) {
+  const c = Number(code), msg = String(message ?? "").slice(0, 100);
+  if (c === 40200 || c === 40210) return new ProviderError("dataforseo", "says the account is out of funds; add funds at app.dataforseo.com", { kind: "funds", costUsd: cost });
+  if (c === 40202 || c === 40209) return new ProviderError("dataforseo", `refused: rate limit reached (code ${c})`, { kind: "rate_limited", waitS: 5, costUsd: cost });
+  if (c === 40203) return new ProviderError("dataforseo", "refused: the daily cost limit set in your DataForSEO dashboard is reached", { kind: "funds", costUsd: cost });
+  if (c === 40100 || c === 40101) return new ProviderError("dataforseo", "refused the credentials; check DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD in .env", { kind: "auth", costUsd: cost });
+  return new ProviderError("dataforseo", `refused the request (code ${Number.isFinite(c) ? c : "unknown"}${msg ? `: ${msg}` : ""})`, { kind: "refused", costUsd: cost });
+}
+var dataforseo_default = {
+  name: "dataforseo",
+  title: "DataForSEO Google Ads search volume",
+  paid: true,
+  env: ["DATAFORSEO_LOGIN", "DATAFORSEO_PASSWORD"],
+  host: "api.dataforseo.com",
+  answers: ["search_demand", "advertiser_spend"],
+  sends: "1 to 20 keywords, a country and a language",
+  returns: "for each keyword: average monthly Google searches, cost per click in USD, advertiser competition, and the last 12 months of searches",
+  cost_per_call_usd: PRICE_PER_CALL_USD,
+  limits: "12 Live requests a minute per account (DataForSEO); Genesis sends at most one every 5 seconds",
+  maxTerms: 20,
+  fields: ["terms", "country", "language"],
+  estimateCost: () => PRICE_PER_CALL_USD,
+  // Values to scrub from anything recorded: the login, the password, and the Basic-auth token made from them.
+  secrets(env = process.env) {
+    const { login, password } = credentials(env);
+    return [login, password, login && password ? Buffer.from(`${login}:${password}`).toString("base64") : ""].filter((s) => s.length >= 4);
+  },
+  async lookup(query, { fetch: fetch2, env = process.env } = {}) {
+    const { login, password } = credentials(env);
+    if (!login || !password) throw new ProviderError("dataforseo", "has no login and password in .env", { kind: "auth" });
+    const iso = String(query.country ?? "US").toUpperCase(), language = String(query.language ?? "en").toLowerCase();
+    const where = LOCATION_CODES[iso] ? { location_code: LOCATION_CODES[iso] } : countryName(iso) && countryName(iso) !== iso ? { location_name: countryName(iso) } : null;
+    if (!where) throw new ProviderError("dataforseo", `does not know the country "${iso}"; use a two-letter ISO code such as US or GB`, { kind: "refused" });
+    const body = JSON.stringify([{ keywords: query.terms, ...where, language_code: language, search_partners: false }]);
+    await paced("dataforseo", 5e3);
+    const check2 = (json2) => {
+      const cost2 = n(json2?.cost);
+      if (json2?.status_code !== void 0 && n(json2.status_code) !== 2e4) return refusal(json2.status_code, json2.status_message, cost2);
+      const t = json2?.tasks?.[0];
+      if (t && n(t.status_code) !== 2e4) return refusal(t.status_code, t.status_message, cost2 ?? n(t.cost));
+      return null;
+    };
+    const json = await requestJson("dataforseo", URL_LIVE, {
+      method: "POST",
+      fetch: fetch2,
+      timeout: 2e4,
+      paid: true,
+      check: check2,
+      body,
+      headers: { Authorization: `Basic ${Buffer.from(`${login}:${password}`).toString("base64")}`, "Content-Type": "application/json" }
+    });
+    const task = json?.tasks?.[0], cost = n(json?.cost) ?? n(task?.cost);
+    if (!task || !Array.isArray(task.result) || cost === null) throw new ProviderError("dataforseo", "returned a response without a task result or a cost", { kind: "malformed", chargeUnknown: cost === null, costUsd: cost });
+    return {
+      source_url: URL_LIVE,
+      cost_usd: cost,
+      values: {
+        country: iso,
+        language,
+        keywords: task.result.slice(0, 20).map((r) => ({
+          keyword: String(r.keyword ?? "").slice(0, 80),
+          searches_per_month: n(r.search_volume),
+          cpc_usd: n(r.cpc),
+          competition: r.competition ?? null,
+          competition_index: n(r.competition_index),
+          trend: (Array.isArray(r.monthly_searches) ? r.monthly_searches : []).slice(0, 12).map((m) => ({ month: `${m.year}-${String(m.month).padStart(2, "0")}`, searches: n(m.search_volume) })).sort((a, b) => a.month.localeCompare(b.month))
+        }))
+      }
+    };
+  },
+  summarize: (v) => (v.keywords ?? []).slice(0, 3).map((k) => `"${k.keyword}": ${k.searches_per_month === null ? "no data" : `${k.searches_per_month.toLocaleString("en-US")} searches a month`}${k.cpc_usd !== null ? `, CPC $${k.cpc_usd.toFixed(2)}` : ""}${k.competition ? `, competition ${k.competition}` : ""}`).join("; ") + ((v.keywords ?? []).length > 3 ? `; and ${v.keywords.length - 3} more` : "") + ` (${v.country})`
+};
+
+// mcp/providers/hackernews.js
+var BASE = "https://hn.algolia.com/api/v1/search";
+var n2 = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+var hackernews_default = {
+  name: "hackernews",
+  title: "Hacker News search",
+  paid: false,
+  env: [],
+  host: "hn.algolia.com",
+  answers: ["developers_ask", "existing_alternative"],
+  sends: "one search phrase",
+  returns: "how many Hacker News stories match it, and the top 5 by relevance with points, comments and date",
+  cost_per_call_usd: 0,
+  limits: "10,000 requests an hour per IP (Algolia); Genesis sends at most one a second",
+  maxTerms: 1,
+  fields: ["terms"],
+  estimateCost: () => 0,
+  async lookup(query, { fetch: fetch2 } = {}) {
+    const term = query.terms[0];
+    const url = `${BASE}?${new URLSearchParams({ query: term, tags: "story", hitsPerPage: "5" })}`;
+    await paced("hackernews", 1e3);
+    const json = await requestJson("hackernews", url, { fetch: fetch2, timeout: 1e4 });
+    if (!Array.isArray(json?.hits) || n2(json?.nbHits) === null) throw new ProviderError("hackernews", "returned a response without hits or nbHits", { kind: "malformed" });
+    return {
+      source_url: url,
+      cost_usd: 0,
+      values: {
+        matching_stories: n2(json.nbHits),
+        top: json.hits.slice(0, 5).map((h) => ({
+          title: String(h.title ?? "").slice(0, 160),
+          points: n2(h.points),
+          comments: n2(h.num_comments),
+          date: String(h.created_at ?? "").slice(0, 10) || null,
+          url: h.objectID ? `https://news.ycombinator.com/item?id=${encodeURIComponent(h.objectID)}` : null
+        }))
+      }
+    };
+  },
+  summarize: (v) => `${(v.matching_stories ?? 0).toLocaleString("en-US")} matching stories; top: ${v.top?.[0] ? `"${v.top[0].title}" (${v.top[0].points ?? 0} points, ${v.top[0].comments ?? 0} comments, ${v.top[0].date})` : "none"}`
+};
+
+// mcp/providers/github.js
+var BASE2 = "https://api.github.com/search/repositories";
+var n3 = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+var github_default = {
+  name: "github",
+  title: "GitHub repository search",
+  paid: false,
+  env: [],
+  host: "api.github.com",
+  answers: ["existing_alternative", "developers_ask"],
+  sends: "one search phrase",
+  returns: "how many public repositories match it, and the 5 with the most stars, with open issues, last push date, licence and whether archived",
+  cost_per_call_usd: 0,
+  limits: "10 search requests a minute without a token (GitHub); Genesis sends at most one every 6 seconds",
+  maxTerms: 1,
+  fields: ["terms"],
+  estimateCost: () => 0,
+  async lookup(query, { fetch: fetch2 } = {}) {
+    const term = query.terms[0];
+    const url = `${BASE2}?${new URLSearchParams({ q: `${term} in:name,description`, sort: "stars", order: "desc", per_page: "5" })}`;
+    await paced("github", 6e3);
+    const json = await requestJson("github", url, { fetch: fetch2, timeout: 1e4, headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2026-03-10" } });
+    if (n3(json?.total_count) === null || !Array.isArray(json?.items)) throw new ProviderError("github", "returned a response without total_count or items", { kind: "malformed" });
+    return {
+      source_url: url,
+      cost_usd: 0,
+      values: {
+        matching_repositories: n3(json.total_count),
+        top: json.items.slice(0, 5).map((r) => ({
+          name: String(r.full_name ?? "").slice(0, 120),
+          stars: n3(r.stargazers_count),
+          open_issues: n3(r.open_issues_count),
+          last_push: String(r.pushed_at ?? "").slice(0, 10) || null,
+          archived: Boolean(r.archived),
+          license: r.license?.spdx_id ?? null,
+          url: typeof r.html_url === "string" && r.html_url.startsWith("https://github.com/") ? r.html_url : null
+        }))
+      }
+    };
+  },
+  summarize: (v) => `${(v.matching_repositories ?? 0).toLocaleString("en-US")} matching repositories; most starred: ${v.top?.[0] ? `${v.top[0].name} (${(v.top[0].stars ?? 0).toLocaleString("en-US")} stars, last push ${v.top[0].last_push}${v.top[0].archived ? ", archived" : ""})` : "none"}`
+};
+
+// mcp/providers/npm.js
+var SEARCH = "https://registry.npmjs.org/-/v1/search";
+var DOWNLOADS = "https://api.npmjs.org/downloads/point/last-month/";
+var n4 = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+var NAME = /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
+var npm_default = {
+  name: "npm",
+  title: "npm package search and downloads",
+  paid: false,
+  env: [],
+  host: "registry.npmjs.org, api.npmjs.org",
+  answers: ["existing_alternative", "developers_ask"],
+  sends: "one search phrase, then the names of the packages it found",
+  returns: "how many packages match it, and the top 5 with last month's downloads and last publish date",
+  cost_per_call_usd: 0,
+  limits: "no published limit; Genesis sends at most two requests a second",
+  maxTerms: 1,
+  fields: ["terms"],
+  estimateCost: () => 0,
+  async lookup(query, { fetch: fetch2 } = {}) {
+    const term = query.terms[0];
+    const url = `${SEARCH}?${new URLSearchParams({ text: term, size: "5" })}`;
+    await paced("npm", 500);
+    const json = await requestJson("npm", url, { fetch: fetch2, timeout: 1e4 });
+    if (n4(json?.total) === null || !Array.isArray(json?.objects)) throw new ProviderError("npm", "returned a search response without total or objects", { kind: "malformed" });
+    const pkgs = json.objects.slice(0, 5).map((o) => o?.package).filter((p) => p && typeof p.name === "string" && NAME.test(p.name));
+    const downloads = /* @__PURE__ */ new Map();
+    const plain = pkgs.filter((p) => !p.name.startsWith("@")).map((p) => p.name);
+    if (plain.length) {
+      await paced("npm", 500);
+      const d = await requestJson("npm", DOWNLOADS + plain.join(","), { fetch: fetch2, timeout: 1e4 });
+      if (plain.length === 1 && n4(d?.downloads) !== null) downloads.set(plain[0], n4(d.downloads));
+      else for (const name of plain) if (n4(d?.[name]?.downloads) !== null) downloads.set(name, n4(d[name].downloads));
+    }
+    for (const p of pkgs.filter((x) => x.name.startsWith("@"))) {
+      await paced("npm", 500);
+      const d = await requestJson("npm", DOWNLOADS + p.name.replace("/", "%2F"), { fetch: fetch2, timeout: 1e4 });
+      if (n4(d?.downloads) !== null) downloads.set(p.name, n4(d.downloads));
+    }
+    return {
+      source_url: url,
+      cost_usd: 0,
+      values: {
+        matching_packages: n4(json.total),
+        top: pkgs.map((p) => ({
+          name: p.name,
+          description: String(p.description ?? "").slice(0, 140),
+          monthly_downloads: downloads.get(p.name) ?? null,
+          last_publish: String(p.date ?? "").slice(0, 10) || null,
+          url: `https://www.npmjs.com/package/${p.name}`
+        }))
+      }
+    };
+  },
+  summarize: (v) => {
+    const best = [...v.top ?? []].sort((a, b) => (b.monthly_downloads ?? -1) - (a.monthly_downloads ?? -1))[0];
+    return `${(v.matching_packages ?? 0).toLocaleString("en-US")} matching packages; most downloaded of the top 5: ${best ? `${best.name} (${(best.monthly_downloads ?? 0).toLocaleString("en-US")} downloads last month)` : "none"}`;
+  }
+};
+
+// mcp/providers/stackexchange.js
+var BASE3 = "https://api.stackexchange.com/2.3/search/advanced";
+var n5 = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+var unescape = (s) => String(s ?? "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+var stackexchange_default = {
+  name: "stackexchange",
+  title: "Stack Exchange question search",
+  paid: false,
+  env: [],
+  host: "api.stackexchange.com",
+  answers: ["developers_ask"],
+  sends: "one search phrase and the site to search (stackoverflow unless another is named)",
+  returns: "the top 5 matching questions with score, answers, views and date, and whether there are more",
+  cost_per_call_usd: 0,
+  limits: "300 requests a day per IP without a key (Stack Exchange); Genesis sends at most one a second and obeys backoff",
+  maxTerms: 1,
+  fields: ["terms", "site"],
+  estimateCost: () => 0,
+  async lookup(query, { fetch: fetch2 } = {}) {
+    const term = query.terms[0], site = query.site ?? "stackoverflow";
+    const url = `${BASE3}?${new URLSearchParams({ order: "desc", sort: "relevance", q: term, site, pagesize: "5" })}`;
+    await paced("stackexchange", 1e3);
+    const check2 = (json2) => {
+      if (n5(json2?.backoff)) holdUntil("stackexchange", Date.now() + n5(json2.backoff) * 1e3);
+      if (json2?.error_id === 502 || json2?.error_name === "throttle_violation") return new ProviderError("stackexchange", "refused: rate limit reached (throttle_violation)", { kind: "rate_limited", waitS: n5(json2.backoff) ?? 30 });
+      if (json2?.error_id) return new ProviderError("stackexchange", `refused the request (${String(json2.error_name ?? json2.error_id).slice(0, 60)})`, { kind: "refused" });
+      return null;
+    };
+    const json = await requestJson("stackexchange", url, { fetch: fetch2, timeout: 1e4, headers: { "Accept-Encoding": "gzip" }, check: check2 });
+    if (!Array.isArray(json?.items)) throw new ProviderError("stackexchange", "returned a response without items", { kind: "malformed" });
+    return {
+      source_url: url,
+      cost_usd: 0,
+      values: {
+        site,
+        more_results: Boolean(json.has_more),
+        quota_remaining: n5(json.quota_remaining),
+        top: json.items.slice(0, 5).map((q) => ({
+          title: unescape(q.title).slice(0, 160),
+          score: n5(q.score),
+          answers: n5(q.answer_count),
+          views: n5(q.view_count),
+          answered: Boolean(q.is_answered),
+          date: n5(q.creation_date) ? new Date(n5(q.creation_date) * 1e3).toISOString().slice(0, 10) : null,
+          url: typeof q.link === "string" && q.link.startsWith("https://") ? q.link : null
+        }))
+      }
+    };
+  },
+  summarize: (v) => {
+    const views = (v.top ?? []).reduce((t, q) => t + (q.views ?? 0), 0);
+    return `${(v.top ?? []).length} top questions on ${v.site}${v.more_results ? " (more exist)" : ""} with ${views.toLocaleString("en-US")} views between them; top: ${v.top?.[0] ? `"${v.top[0].title}" (${v.top[0].answers ?? 0} answers, ${v.top[0].date})` : "none"}`;
+  }
+};
+
+// mcp/providers/index.js
+var PROVIDERS = [dataforseo_default, hackernews_default, github_default, npm_default, stackexchange_default];
+var NAMES = PROVIDERS.map((p) => p.name);
+var get = (name) => PROVIDERS.find((p) => p.name === name) ?? null;
+var QUESTIONS = {
+  search_demand: "How many people search for this?",
+  advertiser_spend: "Do advertisers pay to reach these people?",
+  developers_ask: "Do developers ask for it?",
+  existing_alternative: "Does a free or open alternative already exist?"
+};
+function setting(env) {
+  const raw = String(env.GENESIS_DATA_PROVIDERS ?? "").trim().toLowerCase();
+  if (!raw) return { mode: "default" };
+  if (["off", "none", "0", "false"].includes(raw)) return { mode: "off" };
+  if (["free", "all", "on"].includes(raw)) return { mode: "free" };
+  return { mode: "list", names: raw.split(/[\s,]+/).filter(Boolean) };
+}
+function status(env = process.env) {
+  const s = setting(env);
+  return PROVIDERS.map((p) => {
+    const missing = p.env.filter((k) => !String(env[k] ?? "").trim());
+    let usable = true, reason = null, how = null;
+    if (s.mode === "off") {
+      usable = false;
+      reason = "GENESIS_DATA_PROVIDERS=off turns every provider off";
+      how = "remove GENESIS_DATA_PROVIDERS=off from .env";
+    } else if (s.mode === "list" && !s.names.includes(p.name)) {
+      usable = false;
+      reason = `not in GENESIS_DATA_PROVIDERS (${s.names.join(", ")})`;
+      how = `add ${p.name} to GENESIS_DATA_PROVIDERS in .env`;
+    } else if (!p.paid && s.mode === "default") {
+      usable = false;
+      reason = "free providers are off by default";
+      how = "add GENESIS_DATA_PROVIDERS=free to .env";
+    }
+    if (usable && missing.length) {
+      usable = false;
+      reason = `missing ${missing.join(" and ")} in .env`;
+      how = `add ${missing.join(" and ")} to .env (see .env.example)`;
+    }
+    return {
+      name: p.name,
+      title: p.title,
+      paid: p.paid,
+      usable,
+      reason,
+      how_to_enable: usable ? null : how,
+      missing_env: missing,
+      cost_per_call_usd: p.cost_per_call_usd,
+      answers: p.answers.map((a) => QUESTIONS[a] ?? a),
+      sends: p.sends,
+      returns: p.returns,
+      limits: p.limits,
+      host: p.host
+    };
+  });
+}
+function secrets(env = process.env) {
+  return PROVIDERS.flatMap((p) => typeof p.secrets === "function" ? p.secrets(env) : []);
+}
+function scrub(value, list = secrets()) {
+  if (!list.length) return value;
+  let s = JSON.stringify(value);
+  for (const k of list) s = s.split(k).join("[redacted]");
+  return JSON.parse(s);
+}
+function validateQuery(p, q) {
+  const errs = [];
+  for (const k of Object.keys(q ?? {})) if (!p.fields.includes(k)) errs.push(`${p.name} does not take "${k}" (it takes ${p.fields.join(", ")})`);
+  if ((q?.terms ?? []).length > p.maxTerms) errs.push(`${p.name} takes at most ${p.maxTerms} term${p.maxTerms === 1 ? "" : "s"} per lookup`);
+  return errs;
+}
+
+// mcp/data-lookups.js
+var REFUSAL = /^(QUERY_REFUSED|NO_CONSENT|ALLOWANCE|SPEND_CAP|PAID_REFUSED|PROVIDER_OFF|INVALID|PROFILE_NOT_READY|NO_VENTURE|UNAUTHORIZED|IDENTITY_MISMATCH)\b/;
+var titleOf = (name) => get(name)?.title ?? name;
+var money = (n6) => `$${(Math.round((Number(n6) || 0) * 100) / 100).toFixed(2)}`;
+function lookupRows(events) {
+  const attempts = new Map(events.filter((e) => e.kind === "action" && e.action === "data_lookup" && e.lifecycle === "attempted").map((e) => [e.id, e]));
+  const rows = [];
+  for (const e of events) {
+    if (e.kind !== "action" || e.action !== "data_lookup" || !["succeeded", "failed"].includes(e.lifecycle)) continue;
+    const req = attempts.get(e.causation_id)?.payload?.request ?? {};
+    const r = e.lifecycle === "succeeded" ? e.payload?.result ?? {} : {};
+    const provider = r.provider ?? req.provider ?? null, query = r.query ?? req.query ?? {};
+    const error2 = e.lifecycle === "failed" ? String(e.payload?.error ?? "failed") : r.ok === false ? String(r.error ?? "failed") : null;
+    rows.push({
+      lookup_id: e.id,
+      at: e.ts,
+      date: r.retrieved_at ?? String(e.ts).slice(0, 10),
+      provider,
+      title: titleOf(provider),
+      paid: Boolean(get(provider)?.paid),
+      terms: Array.isArray(query.terms) ? query.terms : [],
+      country: query.country ?? null,
+      site: query.site ?? null,
+      outcome: error2 ? REFUSAL.test(error2) ? "refused" : "failed" : "measured",
+      summary: error2 ? null : r.summary ?? null,
+      values: error2 ? null : r.values ?? null,
+      source_url: r.source_url ?? null,
+      cost_usd: Number(r.cost_usd) || 0,
+      cost_basis: r.cost_basis ?? null,
+      cached: Boolean(r.cached),
+      error: error2
+    });
+  }
+  return rows;
+}
+var paidUsed = (rows) => Math.round(rows.filter((r) => r.paid).reduce((t, r) => t + r.cost_usd, 0) * 1e6) / 1e6;
+function bestSearchVolume(rows) {
+  let best = null;
+  for (const r of rows) {
+    if (r.outcome !== "measured" || !Array.isArray(r.values?.keywords)) continue;
+    for (const k of r.values.keywords) {
+      if (Number.isFinite(k.searches_per_month) && (!best || k.searches_per_month > best.searches_per_month))
+        best = { keyword: k.keyword, searches_per_month: k.searches_per_month, country: r.values.country ?? null, provider: r.title, date: r.date, lookup_id: r.lookup_id };
+    }
+  }
+  return best;
+}
+var lookupLabel = (r) => `${r.terms.map((t) => `"${t}"`).join(", ") || "(no terms)"}${r.country ? ` (${r.country})` : ""}${r.site && r.site !== "stackoverflow" ? ` on ${r.site}` : ""}`;
+var cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+function measuredSection(rows, { allowance_usd = null } = {}) {
+  const measured = rows.filter((r) => r.outcome === "measured"), failed = rows.filter((r) => r.outcome === "failed" || r.outcome === "measured" && r.error);
+  const refused = rows.filter((r) => r.outcome === "refused");
+  const out = ["## Measured data", ""];
+  if (!rows.length) {
+    out.push("No data lookups were made for this venture.");
+    return out.join("\n");
+  }
+  if (measured.length) {
+    out.push("| Lookup | Source | What it measured | Date | Cost |", "|---|---|---|---|---|");
+    for (const r of measured) out.push(`| ${cell(lookupLabel(r))} | ${cell(r.title)} | ${cell(r.summary)} | ${r.date} | ${r.paid ? `${money(r.cost_usd)}${r.cached ? " (repeat, not charged)" : ""}` : "free"} |`);
+  } else out.push("No lookup returned a measurement.");
+  for (const r of rows.filter((x) => x.outcome === "failed")) out.push("", `Failed: ${r.title}, ${lookupLabel(r)}, on ${r.date}: ${r.error.replace(/^LOOKUP_FAILED: /, "")}${r.paid && r.cost_usd ? ` (${money(r.cost_usd)} counted against the allowance)` : ""}`);
+  if (refused.length) out.push("", `Refused before anything was sent: ${refused.length} lookup${refused.length === 1 ? "" : "s"} (${[...new Set(refused.map((r) => r.error.split(":")[0]))].join(", ")}).`);
+  const paid = rows.filter((r) => r.paid && r.cost_usd);
+  if (paid.length || allowance_usd) out.push("", `Paid lookups: ${money(paidUsed(rows))} spent${allowance_usd ? ` of the ${money(allowance_usd)} allowance` : ""}.`);
+  return out.join("\n");
 }
 
 // mcp/verdict-card.js
@@ -26915,9 +27432,9 @@ var textWidth = (s, size) => [...s].reduce((t, c) => t + charW(c), 0) * size;
 function fitLine(text2, maxWidth, size) {
   const s = String(text2).replace(/\s+/g, " ").trim();
   if (textWidth(s, size) <= maxWidth) return s;
-  const words = s.split(" ");
+  const words2 = s.split(" ");
   let out = "";
-  for (const w of words) {
+  for (const w of words2) {
     const next = out ? `${out} ${w}` : w;
     if (textWidth(`${next}\u2026`, size) > maxWidth) break;
     out = next;
@@ -26931,15 +27448,15 @@ function fitLine(text2, maxWidth, size) {
   }
   return `${out.replace(/[\s,;:.-]+$/, "")}\u2026`;
 }
-var money = (s) => {
+var money2 = (s) => {
   const m = /\$\s?([\d,]+(?:\.\d+)?)\s*(k)?/i.exec(String(s ?? ""));
   if (!m) return null;
   return Number(m[1].replace(/,/g, "")) * (m[2] ? 1e3 : 1);
 };
 var period = (s) => /\b(a|per|each|\/)\s?(month|mo)\b|monthly|\/mo\b/i.test(s) ? "month" : /\b(a|per|each|\/)\s?(year|yr)\b|annual|yearly|\/yr\b/i.test(s) ? "year" : "once";
-var fmt$2 = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+var fmt$2 = (n6) => `$${Math.round(n6).toLocaleString("en-US")}`;
 function goalMath(incomeGoal, price) {
-  const g = money(incomeGoal), p = money(price);
+  const g = money2(incomeGoal), p = money2(price);
   if (!g || !p || period(incomeGoal) !== "month") return null;
   const per = period(price);
   if (per === "month") return `${Math.ceil(g / p)} customers at ${fmt$2(p)}/mo reach your ${fmt$2(g)}/mo goal`;
@@ -26950,12 +27467,12 @@ var localYmd = (iso) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-function collectCardData({ events, today: today2, candidate = null, profile = null }) {
+function collectCardData({ events, today: today2, candidate = null, profile = null, measured = null }) {
   const ok = (a) => events.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
   const start = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload ?? {};
   const decision = ok("record_decision").at(-1), evaluation = ok("record_evaluation").at(-1), sub = ok("record_substitution").at(-1);
   const findings = ok("record_research");
-  const sourced = findings.filter((e) => (e.evidence ?? []).some((x) => x.type === "source")).length;
+  const sourced = findings.filter((e) => (e.evidence ?? []).some((x) => x.type === "source" || x.type === "measured")).length;
   const unsupported = findings.filter((e) => ["unsupported", "unknown"].includes(e.payload?.request_echo?.status)).length;
   const lines = [];
   if (sub) {
@@ -26966,7 +27483,8 @@ function collectCardData({ events, today: today2, candidate = null, profile = nu
   }
   if (candidate?.screen?.fit) lines.push({ kind: "fit", tone: candidate.screen.fit.score >= 4 ? "good" : candidate.screen.fit.score >= 3 ? "warn" : "bad", text: `Founder fit ${candidate.screen.fit.score}/5${candidate.score !== void 0 ? ` \xB7 screen ${candidate.score}/100 for your profile` : ""}` });
   const goal = profile?.income_goal && candidate?.price ? goalMath(profile.income_goal, candidate.price) : null;
-  if (goal) lines.push({ kind: "goal", tone: "neutral", text: `Goal math: ${goal}` });
+  const reach = measured ? `${Math.round(measured.searches_per_month).toLocaleString("en-US")} searches/mo for "${measured.keyword}" (measured ${measured.date})` : "reachable buyers assumed, not measured";
+  if (goal) lines.push({ kind: "goal", tone: "neutral", basis: measured ? "measured" : "assumed", text: `Goal math: ${goal} \xB7 ${reach}` });
   return {
     idea: String(start.idea ?? start.name ?? "Untitled idea").replace(/\s*\(from \S+ c\d+\)\s*$/, ""),
     verdict: decision ? decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null : null,
@@ -27051,6 +27569,7 @@ function cardDataForVenture(store2, sprintId, today2) {
   const idea = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload?.idea ?? "";
   const link = /\(from (sprint-[A-Za-z0-9-]+) (c\d+)\)\s*$/.exec(idea);
   let candidate = null, profile = null;
+  let measured = bestSearchVolume(lookupRows(events));
   if (link) {
     const rec = store2.events({ sprintId: link[1], limit: 1e5 }).filter((e) => e.sprint_id === link[1] && e.kind === "action" && e.action === "record_candidates" && e.lifecycle === "succeeded").at(-1);
     candidate = (rec?.payload?.result?.candidates ?? []).find((c) => c.id === link[2]) ?? null;
@@ -27059,8 +27578,79 @@ function cardDataForVenture(store2, sprintId, today2) {
     } catch {
       profile = null;
     }
+    if (!measured && candidate) {
+      const parent = store2.events({ sprintId: link[1], limit: 1e5 }).filter((e) => e.sprint_id === link[1]);
+      const cited = new Set(parent.filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded" && (candidate.signals ?? []).includes(e.id)).flatMap((e) => (e.evidence ?? []).filter((x) => x.type === "measured").map((x) => x.ref)));
+      measured = bestSearchVolume(lookupRows(parent).filter((r) => cited.has(r.lookup_id)));
+    }
   }
-  return collectCardData({ events, today: today2, candidate, profile });
+  return collectCardData({ events, today: today2, candidate, profile, measured });
+}
+
+// mcp/providers/query-guard.js
+var MAX_TERM_CHARS = 80;
+var MAX_TERM_WORDS = 6;
+var MAX_TERMS = 20;
+var STOP = new Set("a an the and or for of to in on at by with from into my our your their is are be that this it its as per via who what which how why we you i me us them they".split(" "));
+var words = (s) => String(s).toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+var meaningful = (ws) => ws.filter((w) => w.length > 2 && !STOP.has(w));
+function sharedRun(a, b) {
+  let best = 0;
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) {
+    let k = 0;
+    while (i + k < a.length && j + k < b.length && a[i + k] === b[j + k]) k++;
+    if (k > best) best = k;
+  }
+  return best;
+}
+function termRefusal(term, { idea = "", profileTexts: profileTexts2 = [] } = {}) {
+  if (typeof term !== "string") return "each term must be text";
+  const t = term.trim();
+  if (!t) return "a term is empty";
+  if (t.length > MAX_TERM_CHARS) return `"${t.slice(0, 30)}\u2026" is longer than ${MAX_TERM_CHARS} characters; send short keywords`;
+  if (/[\r\n\t]/.test(t)) return "a term contains a line break; send one short phrase per term";
+  if (/@/.test(t)) return `"${t}" looks like an email address or handle; send keywords only`;
+  if (/:\/\/|www\.|\.(com|org|net|io|dev|app|co)\b/i.test(t)) return `"${t}" looks like a web address; send keywords only`;
+  if (/[\\/]/.test(t)) return `"${t}" looks like a file path; send keywords only`;
+  if (/[.!?;:,"“”()[\]{}<>|=*$%^~`]/.test(t.replace(new RegExp("(\\p{L})\\.(?=\\p{L})", "gu"), "$1"))) return `"${t}" contains sentence punctuation; send keywords, not a sentence`;
+  if (/\d{6,}/.test(t)) return `"${t}" contains a long number; send keywords only`;
+  if (/\b[0-9a-f]{12,}\b/i.test(t) || /\b[0-9a-f]{8}-[0-9a-f]{4}-/i.test(t)) return `"${t}" looks like an id from the record; send keywords only`;
+  const ws = words(t);
+  const iw = words(idea), im = new Set(meaningful(iw)), tm = meaningful(ws);
+  if (iw.length >= 3) {
+    if (sharedRun(ws, iw) >= Math.min(5, iw.length))
+      return `"${t}" repeats the idea sentence; send 1 to ${MAX_TERM_WORDS} keywords instead`;
+    if (im.size >= 3 && tm.length >= 3 && tm.filter((w) => im.has(w)).length / im.size >= 0.75)
+      return `"${t}" restates the idea sentence; send 1 to ${MAX_TERM_WORDS} keywords instead`;
+  }
+  for (const p of profileTexts2) {
+    const pw = words(p);
+    if (pw.length >= 2 && pw.join(" ") === ws.join(" ")) return `"${t}" is an answer from the founder profile; the profile never leaves the machine`;
+    if (pw.length >= 3 && sharedRun(ws, pw) >= 3) return `"${t}" repeats part of the founder profile; the profile never leaves the machine`;
+  }
+  if (ws.length > MAX_TERM_WORDS) return `"${t}" has ${ws.length} words; send at most ${MAX_TERM_WORDS} words per term`;
+  return null;
+}
+function checkTerms(terms, ctx = {}) {
+  const errors = [];
+  if (!Array.isArray(terms) || terms.length === 0) return { terms: [], errors: ["send at least one term"] };
+  if (terms.length > MAX_TERMS) errors.push(`send at most ${MAX_TERMS} terms in one lookup`);
+  const out = [];
+  for (const term of terms) {
+    const r = termRefusal(term, ctx);
+    if (r) errors.push(r);
+    else if (!out.includes(term.trim())) out.push(term.trim());
+  }
+  return { terms: out, errors };
+}
+function profileTexts(profile) {
+  if (!profile || typeof profile !== "object") return [];
+  const list = [];
+  for (const k of ["fields", "reach", "income_goal", "country", "skills_note", "wont_do_note"]) {
+    const v = profile[k];
+    for (const x of Array.isArray(v) ? v : [v]) if (typeof x === "string" && x.trim() && !/^nobody yet$/i.test(x.trim())) list.push(x);
+  }
+  return list;
 }
 
 // mcp/actions.js
@@ -27083,8 +27673,8 @@ function temporalFlags(text2, t = today()) {
   const y = Number(t.slice(0, 4));
   const push = (kind, m, note) => flags.push({ kind, excerpt: snippet(text2, m.index), note, index: m.index });
   for (const m of text2.matchAll(/\b(20\d{2})\s+(?:filing|tax)\s+season\b/gi)) {
-    const status = seasonStatus(Number(m[1]), t);
-    if (status === "past") push("past_season", m, `the ${m[1]} filing season ended before ${t}`);
+    const status2 = seasonStatus(Number(m[1]), t);
+    if (status2 === "past") push("past_season", m, `the ${m[1]} filing season ended before ${t}`);
   }
   for (const m of text2.matchAll(/\b(?:upcoming|next|this|weeks? out|prep(?:ping)? for|before)\b[^.\n]{0,60}?\b(20\d{2})\b/gi)) {
     if (Number(m[1]) < y && !/\b(enacted|passed|signed|tax year|TY)\s*(in\s*)?$/i.test(text2.slice(Math.max(0, m.index + m[0].length - m[1].length - 14), m.index + m[0].length - m[1].length))) push("stale_year", m, `${m[1]} is in the past relative to ${t}`);
@@ -27288,7 +27878,7 @@ function validateCritique(cr) {
 var RESEARCH_STATUS = ["supported", "contradicted", "unsupported", "unknown"];
 var CONFIDENCE = ["high", "medium", "low"];
 var TEMPORAL = ["current", "historical", "projection", "unverified_time_sensitive"];
-var TIERS = ["primary", "secondary", "tertiary"];
+var EVIDENCE_RANK = ["measured", "primary", "secondary", "tertiary"];
 var EXCERPT_KINDS = ["verbatim", "snippet", "paraphrase"];
 var dayBefore = (d) => {
   const x = /* @__PURE__ */ new Date(d + "T00:00:00Z");
@@ -27317,17 +27907,18 @@ function validateFinding(f, t = today()) {
     else if (s.retrieved_at > t || s.retrieved_at < dayBefore(t)) errs.push(`retrieved_at ${s.retrieved_at} must be today (${t}) or yesterday \u2014 cite only what this run retrieved`);
     if (s?.published !== void 0 && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(s.published))) errs.push("published must be YYYY, YYYY-MM or YYYY-MM-DD");
     if (s?.published && isDate(s.retrieved_at) && String(s.published).padEnd(10, "-01".padEnd(10)).slice(0, 10) > s.retrieved_at) errs.push("published cannot be after retrieved_at");
-    if (s?.tier !== void 0 && !TIERS.includes(s.tier)) errs.push("source tier must be primary|secondary|tertiary");
+    if (s?.tier !== void 0 && !EVIDENCE_RANK.includes(s.tier)) errs.push("source tier must be primary|secondary|tertiary");
+    if (s?.tier === "measured" && !s.lookup_id) errs.push("a measured source must come from a recorded data lookup");
     if (s?.excerpt !== void 0 && String(s.excerpt).split(/\s+/).length > 25) errs.push("excerpt must be \u2264 25 words");
     if (s?.excerpt && !EXCERPT_KINDS.includes(s.excerpt_kind)) errs.push("each excerpt needs excerpt_kind verbatim|snippet|paraphrase");
     if (s?.excerpt_kind === "paraphrase" && f.confidence === "high") errs.push("a paraphrased excerpt cannot support high confidence");
   }
   for (const q of searches) if (typeof q !== "string" || q.trim().length < 3) errs.push("each search must be a query of at least 3 characters");
-  const strong = sources.filter((s) => ["primary", "secondary"].includes(s?.tier));
+  const strong = sources.filter((s) => ["measured", "primary", "secondary"].includes(s?.tier));
   if (["supported", "contradicted"].includes(f.status)) {
     if (sources.length === 0) errs.push(`${f.status} claims need at least one retrieved source`);
     if (f.confidence !== "low" && sources.some((s) => !s?.tier)) errs.push("confidence medium/high requires a tier on every source");
-    if (f.confidence === "high" && !sources.some((s) => s?.tier === "primary") && strong.length < 2) errs.push("high confidence needs a primary source or two independent primary/secondary sources");
+    if (f.confidence === "high" && !sources.some((s) => ["measured", "primary"].includes(s?.tier)) && strong.length < 2) errs.push("high confidence needs a measured or primary source, or two independent primary/secondary sources");
     if (f.status === "contradicted" && sources.length && strong.length === 0) errs.push("contradicted needs a primary or secondary source; with tertiary sources only, record unknown");
   }
   if (["unsupported", "unknown"].includes(f.status) && searches.length === 0) errs.push(`${f.status} claims must list the searches that were run`);
@@ -27362,6 +27953,8 @@ var MODES2 = {
   // the substitution test's verdict; records only
   render_verdict_card: "test",
   // writes an image into the venture folder; uploads nothing
+  data_lookup: "live",
+  // a real read from a data provider; a paid one costs real money
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",
   // a bookkeeping claim, not an execution
@@ -27448,7 +28041,12 @@ var spentIn = (id) => {
   const sp = store.projection({ sprintId: id }).spend;
   return Object.values(sp).reduce((t, m) => t + Object.values(m).reduce((a, b) => a + b, 0), 0);
 };
-var ventureSettings = (id) => ({ operating_mode: opModeOf(id), run_mode: runModeOf(id), spend_cap_usd: spendCapOf(id), spent_usd: id ? Math.round(spentIn(id) * 100) / 100 : 0, payment_link: paymentLinkOf(id) });
+var allowanceOf = (id) => {
+  const raw = id ? store.getMeta(`sprint_data_allowance:${id}`) : null;
+  const v = raw === null || raw === void 0 ? NaN : Number(raw);
+  return Number.isFinite(v) ? v : null;
+};
+var ventureSettings = (id) => ({ operating_mode: opModeOf(id), run_mode: runModeOf(id), spend_cap_usd: spendCapOf(id), spent_usd: id ? Math.round(spentIn(id) * 100) / 100 : 0, payment_link: paymentLinkOf(id), paid_data_allowance_usd: id ? allowanceOf(id) : null });
 var sprint = () => store.getMeta("current_sprint");
 var VENTURES = path7.join(COMPANY, "ventures");
 var ventureDir = (id) => path7.join(VENTURES, id);
@@ -27577,7 +28175,7 @@ async function act({ name, args, execute }) {
     if (e instanceof InProgressError) return errorResult(`IN_PROGRESS: ${e.message}. Retry later with the same key.`);
     if (e instanceof UncertainError) return errorResult(`${e.message}. Do NOT retry with a new key; report this to the founder.`);
     if (e instanceof ValidationError) return errorResult(`INVALID: ${e.message}`);
-    if (/^(UNAUTHORIZED|IDENTITY_MISMATCH|INVALID|INVALID_TRANSITION|LIMIT|DUPLICATE_REQUEST|ACTIVATION_COLLISION|ACTIVATION_FAILED|UNKNOWN_RECIPIENT|RECIPIENT_UNAVAILABLE):/.test(e.message)) return errorResult(e.message);
+    if (/^(UNAUTHORIZED|IDENTITY_MISMATCH|INVALID|INVALID_TRANSITION|LIMIT|DUPLICATE_REQUEST|ACTIVATION_COLLISION|ACTIVATION_FAILED|UNKNOWN_RECIPIENT|RECIPIENT_UNAVAILABLE|PROVIDER_OFF|QUERY_REFUSED|NO_CONSENT|ALLOWANCE|SPEND_CAP|PAID_REFUSED|LOOKUP_FAILED|PROFILE_NOT_READY|NO_VENTURE):/.test(e.message)) return errorResult(e.message);
     return errorResult(`FAILED: ${e.message}`);
   }
 }
@@ -27608,9 +28206,9 @@ server.registerTool("begin_sprint", {
   let id = base;
   if (mineIsThis) id = mine;
   else if (known.has(base) && !resume) {
-    let n = 2;
-    while (known.has(`${base}-${n}`)) n++;
-    id = `${base}-${n}`;
+    let n6 = 2;
+    while (known.has(`${base}-${n6}`)) n6++;
+    id = `${base}-${n6}`;
   }
   const resumed = known.has(id);
   store.setMeta("current_sprint", id);
@@ -27730,7 +28328,7 @@ server.registerTool("venture_status", {
   const done = (a) => ev.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
   const decision = done("record_decision").at(-1);
   const stages = [["research", "record_research"], ["substitution test", "record_substitution"], ["critique", "record_critique"], ["evaluation", "record_evaluation"], ["decision", "record_decision"], ["page staged", "deploy_site"], ["page published", "publish_site"], ["outreach approved", "send_email_batch"], ["payment", "record_payment"]];
-  const reached = stages.filter(([, a]) => done(a).length).map(([n]) => n);
+  const reached = stages.filter(([, a]) => done(a).length).map(([n6]) => n6);
   const p = store.projection({ sprintId: id });
   const sum = (o) => Object.values(o ?? {}).reduce((t, v) => t + (typeof v === "number" ? v : sum(v)), 0);
   const published = done("publish_site").map((e) => e.payload?.result ?? {}).at(-1) ?? null;
@@ -27740,6 +28338,10 @@ server.registerTool("venture_status", {
     stage: reached.at(-1) ?? "started",
     stages_done: reached,
     research_findings: done("record_research").length,
+    data_lookups: (() => {
+      const rows = lookupRows(ev.filter((e) => e.sprint_id === id));
+      return rows.length || allowanceOf(id) !== null ? { measured: rows.filter((r) => r.outcome === "measured").length, failed: rows.filter((r) => r.outcome === "failed").length, refused: rows.filter((r) => r.outcome === "refused").length, paid_used_usd: Math.round(paidUsed(rows) * 100) / 100, allowance_usd: allowanceOf(id) } : null;
+    })(),
     substitution: (() => {
       const r = done("record_substitution").at(-1)?.payload?.result;
       return r ? { result: r.result, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: today() >= r.recheck_on } : null;
@@ -27929,9 +28531,9 @@ var SUB_RESULTS = ["replaced", "squeezed", "safe", "not_applicable"];
 var PROTECTIONS = ["private_data", "real_actions", "accountability", "existing_workflow", "audience"];
 var INTERFACE_ONLY = /\b(better|nicer|cleaner|simpler|easier|friendlier|prettier) (interface|ui|ux|design|experience)\b|\buser[- ]friendly\b|\beasier to use\b|\bmore intuitive\b/i;
 var RECHECK_DAYS = 90;
-var addDays = (ymd, n) => {
+var addDays = (ymd, n6) => {
   const d = /* @__PURE__ */ new Date(`${ymd}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
+  d.setUTCDate(d.getUTCDate() + n6);
   return d.toISOString().slice(0, 10);
 };
 var latestSubstitution = (sid) => store.events({ sprintId: sid, limit: 1e5 }).filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_substitution" && e.lifecycle === "succeeded").at(-1) ?? null;
@@ -27959,15 +28561,15 @@ server.registerTool("record_substitution", {
   const id = sprint();
   if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
   const errs = [];
-  const n = args.outcomes.length;
+  const n6 = args.outcomes.length;
   if (args.result === "not_applicable") {
     if (!args.not_applicable_reason || args.not_applicable_reason.length < 20) errs.push("not_applicable needs not_applicable_reason (at least 20 characters) saying why this is not information work");
   } else {
-    if (n < 3) errs.push(`compare at least 3 outcomes a buyer cares about (got ${n})`);
+    if (n6 < 3) errs.push(`compare at least 3 outcomes a buyer cares about (got ${n6})`);
     const p = args.outcomes.filter((o) => o.winner === "product").length, a = args.outcomes.filter((o) => o.winner === "attempt").length;
-    if (args.result === "replaced" && p > Math.floor(n / 3)) errs.push(`replaced, but the product wins ${p} of ${n} outcomes; that is squeezed or safe`);
-    if (args.result === "safe" && (a > 0 || p < n - 1)) errs.push(`safe, but the product wins only ${p} of ${n} outcomes (the attempt wins ${a}); that is squeezed`);
-    if (args.result === "squeezed" && (p === 0 || p === n)) errs.push(`squeezed means the attempt does part of the job, but the product wins ${p} of ${n} outcomes`);
+    if (args.result === "replaced" && p > Math.floor(n6 / 3)) errs.push(`replaced, but the product wins ${p} of ${n6} outcomes; that is squeezed or safe`);
+    if (args.result === "safe" && (a > 0 || p < n6 - 1)) errs.push(`safe, but the product wins only ${p} of ${n6} outcomes (the attempt wins ${a}); that is squeezed`);
+    if (args.result === "squeezed" && (p === 0 || p === n6)) errs.push(`squeezed means the attempt does part of the job, but the product wins ${p} of ${n6} outcomes`);
     if (["squeezed", "safe"].includes(args.result)) {
       if (!args.protections.length) errs.push(`${args.result} must name what protects the product: one or more of ${PROTECTIONS.join(", ")}`);
       if (!args.protection_reason || args.protection_reason.length < 30) errs.push("protection_reason (at least 30 characters) must say how that protection applies here");
@@ -27994,7 +28596,7 @@ server.registerTool("record_substitution", {
       recheck_on: addDays(t, RECHECK_DAYS),
       attempt,
       product_wins: args.outcomes.filter((o) => o.winner === "product").length,
-      outcomes_compared: n,
+      outcomes_compared: n6,
       protections: args.protections
     },
     request_echo: { job: args.job, result: args.result, outcomes: args.outcomes, protections: args.protections, protection_reason: args.protection_reason ?? null, not_applicable_reason: args.not_applicable_reason ?? null, summary: args.summary }
@@ -28130,16 +28732,16 @@ server.registerTool("check_domain", {
   description: "Check whether a domain appears to be registered (real DNS NS lookup; 'likely-available' is a heuristic, not registry truth).",
   inputSchema: { agent: AGENT, domain: external_exports.string().regex(/^[a-z0-9-]+\.[a-z]{2,}$/i), idempotency_key: KEY_OPTIONAL }
 }, async (args) => act({ name: "check_domain", args, execute: async () => {
-  let status, detail;
+  let status2, detail;
   try {
     const ns = await DOMAIN_RESOLVER.resolveNs(args.domain);
-    status = "taken";
+    status2 = "taken";
     detail = { ns };
   } catch (e) {
-    status = ["ENOTFOUND", "ENODATA", "ESERVFAIL"].includes(e.code) ? "likely-available" : `unknown (${e.code})`;
+    status2 = ["ENOTFOUND", "ENODATA", "ESERVFAIL"].includes(e.code) ? "likely-available" : `unknown (${e.code})`;
     detail = { code: e.code };
   }
-  return { result: { domain: args.domain, status, ...detail }, evidence: [{ type: "dns", ref: `NS ${args.domain}`, hash: sha256(JSON.stringify({ status, detail })) }] };
+  return { result: { domain: args.domain, status: status2, ...detail }, evidence: [{ type: "dns", ref: `NS ${args.domain}`, hash: sha256(JSON.stringify({ status: status2, detail })) }] };
 } }));
 server.registerTool("draft_email", {
   description: "Save an outreach email draft under company/outbox/drafts. Does NOT send.",
@@ -28215,7 +28817,7 @@ function isPrivateUrl(rawUrl) {
     const { hostname: hostname2 } = new URL(rawUrl);
     if (/^(localhost|.*\.localhost)$/i.test(hostname2)) return true;
     const parts = hostname2.split(".").map(Number);
-    if (parts.length === 4 && parts.every((n) => !isNaN(n))) {
+    if (parts.length === 4 && parts.every((n6) => !isNaN(n6))) {
       const [a, b] = parts;
       if (a === 127 || a === 10 || a === 0) return true;
       if (a === 172 && b >= 16 && b <= 31) return true;
@@ -28228,6 +28830,7 @@ function isPrivateUrl(rawUrl) {
   return false;
 }
 async function checkSource(s) {
+  if (s.tier === "measured") return { http_status: null, body_hash: null, excerpt_match_pct: null, checked_at: today(), measured: true };
   if (!SOURCE_FETCH) return { http_status: null, body_hash: null, excerpt_match_pct: null, checked_at: today(), skipped: true };
   if (isPrivateUrl(s.url)) return { http_status: null, body_hash: null, excerpt_match_pct: null, checked_at: today(), error: "private_url_blocked" };
   try {
@@ -28236,8 +28839,8 @@ async function checkSource(s) {
     const body = norm2(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "));
     let pct = null;
     if (s.excerpt) {
-      const words = norm2(s.excerpt).split(" ").filter((w) => w.length > 3);
-      pct = words.length ? Math.round(100 * words.filter((w) => body.includes(w)).length / words.length) : null;
+      const words2 = norm2(s.excerpt).split(" ").filter((w) => w.length > 3);
+      pct = words2.length ? Math.round(100 * words2.filter((w) => body.includes(w)).length / words2.length) : null;
     }
     return { http_status: res.status, body_hash: sha256(html), excerpt_match_pct: pct, checked_at: today() };
   } catch (e) {
@@ -28257,6 +28860,7 @@ server.registerTool("record_research", {
     sources: external_exports.array(SOURCE).max(10).default([]),
     searches: external_exports.array(external_exports.string().min(3)).max(20).default([]),
     notes: external_exports.string().max(1e3).optional(),
+    measured: external_exports.array(external_exports.string().min(8).max(80)).max(5).optional().describe("event ids of successful data_lookup calls in this venture that the finding rests on. The server copies the provider, query, numbers and date from each lookup; a measured source ranks above any web page."),
     idempotency_key: KEY_REQUIRED
   }
 }, async (args) => act({ name: "record_research", args, execute: async () => {
@@ -28265,20 +28869,43 @@ server.registerTool("record_research", {
     const p = profileOf(sid);
     throw new Error(p ? `PROFILE_NOT_READY: the founder profile has a conflict the founder has not resolved (${(p.conflicts ?? []).filter((c) => !(p.conflicts_acknowledged ?? []).includes(c.id)).map((c) => c.id).join(", ")}). Ask the founder to relax it or continue anyway, and record the profile again, before any research.` : "PROFILE_NOT_READY: record the founder profile (record_profile) with every answer before any research.");
   }
-  const errs = validateFinding(args, today());
+  const cites = args.measured ?? [];
+  const measuredRows = cites.length ? lookupRows(ventureEvents(sid)).filter((r) => r.outcome === "measured") : [];
+  const measured = cites.map((ref) => {
+    const hits = measuredRows.filter((r2) => r2.lookup_id.toLowerCase().startsWith(String(ref).trim().toLowerCase()));
+    if (hits.length !== 1) throw new Error(`INVALID finding: measured "${ref}" ${hits.length ? "matches more than one lookup; cite more of the id" : "is not a successful data_lookup in this venture"}`);
+    const r = hits[0];
+    return {
+      url: r.source_url,
+      title: `${r.title}: ${r.terms.join(", ")}`,
+      retrieved_at: r.date,
+      tier: "measured",
+      kind: "measured",
+      excerpt: String(r.summary ?? "").split(/\s+/).slice(0, 25).join(" "),
+      excerpt_kind: "verbatim",
+      provider: r.provider,
+      lookup_id: r.lookup_id,
+      query: { terms: r.terms, country: r.country, site: r.site },
+      values: r.values,
+      cost_usd: r.cost_usd
+    };
+  });
+  const sources = [...args.sources, ...measured];
+  const errs = validateFinding({ ...args, sources }, today());
   if (errs.length) throw new Error(`INVALID finding: ${errs.join("; ")}`);
-  const checks = await Promise.all(args.sources.map((s) => checkSource(s)));
-  const reachable = checks.filter((c) => c.http_status === 200).length;
+  const checks = await Promise.all(sources.map((s) => checkSource(s)));
+  const reachable = checks.filter((c) => c.http_status === 200 || c.measured).length;
   let confidence = args.confidence, adjusted = null;
-  if (SOURCE_FETCH && args.sources.length && reachable === 0 && confidence !== "low") {
+  if (SOURCE_FETCH && sources.length && reachable === 0 && confidence !== "low") {
     adjusted = confidence;
     confidence = "low";
   }
-  const source_details = args.sources.map((s, i) => ({ ...s, fetch: checks[i] }));
+  const source_details = sources.map((s, i) => ({ ...s, fetch: checks[i] }));
   return {
-    result: { recorded: true, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, sources_reachable: reachable, sources_cited: args.sources.length },
+    result: { recorded: true, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, sources_reachable: reachable, sources_cited: sources.length, measured_cited: measured.length },
     request_echo: { question: args.question, claim: args.claim, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, as_of: args.as_of ?? null, notes: args.notes ?? null, source_details },
     evidence: [
+      ...measured.map((m) => ({ type: "measured", ref: m.lookup_id, hash: sha256(canonical(m.values ?? null)) })),
       ...args.sources.map((s, i) => ({ type: "source", ref: s.url, ...checks[i].http_status === 200 && checks[i].body_hash ? { hash: checks[i].body_hash } : {} })),
       ...args.searches.map((q) => ({ type: "search", ref: q }))
     ]
@@ -28287,16 +28914,130 @@ server.registerTool("record_research", {
 server.registerTool("list_research", {
   description: "List recorded research findings for the current sprint (or a given sprint id), newest first. Read-only.",
   inputSchema: { sprint_id: external_exports.string().optional(), status: external_exports.enum(["supported", "contradicted", "unsupported", "unknown"]).optional(), limit: external_exports.number().int().min(1).max(200).default(50) }
-}, async ({ sprint_id, status, limit }) => {
+}, async ({ sprint_id, status: status2, limit }) => {
   const sid = sprint_id ?? sprint();
   const all = store.events({ sprintId: sid ?? void 0, limit: 1e5 }).filter((e) => !sid || e.sprint_id === sid);
   const rows = all.filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded");
   const findings = rows.map((e) => {
     const { source_details, ...echo } = e.payload.request_echo;
-    return { event_id: e.id, ts: e.ts, recorded_by: e.payload.result?.authorized_by?.agent_type ?? "unattributed", authorized_by: e.payload.result?.authorized_by ?? null, claimed_agent: e.claimed_agent, ...echo, sources: e.evidence.filter((x) => x.type === "source").map((x) => x.ref), searches: e.evidence.filter((x) => x.type === "search").map((x) => x.ref) };
+    return { event_id: e.id, ts: e.ts, recorded_by: e.payload.result?.authorized_by?.agent_type ?? "unattributed", authorized_by: e.payload.result?.authorized_by ?? null, claimed_agent: e.claimed_agent, ...echo, sources: e.evidence.filter((x) => x.type === "source").map((x) => x.ref), measured: e.evidence.filter((x) => x.type === "measured").map((x) => x.ref), searches: e.evidence.filter((x) => x.type === "search").map((x) => x.ref) };
   });
-  const filtered = (status ? findings.filter((f) => f.status === status) : findings).slice(-limit).reverse();
+  const filtered = (status2 ? findings.filter((f) => f.status === status2) : findings).slice(-limit).reverse();
   return text({ today: today(), sprint_id: sid, count: filtered.length, findings: filtered });
+});
+var ventureEvents = (id) => store.events({ sprintId: id, limit: 1e5 }).filter((e) => e.sprint_id === id);
+var ideaOf = (id) => String(ventureEvents(id).find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload?.idea ?? "");
+var parentDiscovery = (id) => /\(from (sprint-[A-Za-z0-9-]+) c\d+\)\s*$/.exec(ideaOf(id))?.[1] ?? null;
+var profileFor = (id) => profileOf(id) ?? (parentDiscovery(id) ? profileOf(parentDiscovery(id)) : null);
+var isDiscovery = (id) => store.getMeta(`sprint_purpose:${id}`) === "discovery";
+var ideasRecorded = (id) => ventureEvents(id).some((e) => e.kind === "action" && e.action === "record_candidates" && e.lifecycle === "succeeded");
+var round2 = (n6) => Math.round(n6 * 100) / 100;
+function paidBlock(id) {
+  if (isDiscovery(id) && ideasRecorded(id)) return "PAID_REFUSED: this discovery run has recorded its ideas, so screening has begun, and screening stays free. Use the free providers.";
+  const a = allowanceOf(id);
+  if (a === null) return "NO_CONSENT: the founder has not been asked about paid data lookups for this venture. Atlas asks at setup (list_data_providers gives the question) and records the answer with configure_venture.";
+  if (a === 0) return "NO_CONSENT: the founder chose no paid data lookups for this venture. Use the free providers.";
+  return null;
+}
+var LOOKUP_CACHE = /* @__PURE__ */ new Map();
+var LOOKUP_CACHE_MS = 10 * 6e4;
+var DATA_QUERY = external_exports.object({
+  terms: external_exports.array(external_exports.string().min(1).max(80)).min(1).max(20).describe("keywords or short search phrases (1 to 6 words each). Never the idea sentence, the founder profile or anything from a file or the record."),
+  country: external_exports.string().regex(/^[A-Za-z]{2}$/).optional().describe("two-letter country code for search volume (dataforseo); default US"),
+  language: external_exports.string().regex(/^[a-z]{2}$/).optional().describe("two-letter language code (dataforseo); default en"),
+  site: external_exports.string().regex(/^[a-z]{2,30}$/).optional().describe("Stack Exchange site (stackexchange); default stackoverflow")
+}).strict();
+server.registerTool("data_lookup", {
+  description: "Research agent only. Look up a measured number from a data provider (list_data_providers says which are on and what each answers). Send keywords or short phrases only: the idea sentence, the founder profile, file contents and anything from the record are refused in code. A paid provider runs only within the allowance the founder set for this venture. If a lookup fails, carry on with what you have. Cite a successful lookup in record_research with measured: [<event_id>].",
+  inputSchema: { agent: AGENT, provider: external_exports.enum(NAMES), query: DATA_QUERY, idempotency_key: KEY_REQUIRED }
+}, async (args) => act({ name: "data_lookup", args, execute: async () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint or use_venture first");
+  const p = get(args.provider), st = status().find((x) => x.name === p.name);
+  if (!st.usable) throw new Error(`PROVIDER_OFF: ${p.title} is off (${st.reason})${st.how_to_enable ? `; to turn it on, ${st.how_to_enable}` : ""}.`);
+  if (isDiscovery(id) && !PROFILE_READY(profileOf(id))) throw new Error("PROFILE_NOT_READY: record the founder profile and resolve its conflicts before any lookup.");
+  const shape = validateQuery(p, args.query);
+  if (shape.length) throw new Error(`INVALID: ${shape.join("; ")}`);
+  const guard = checkTerms(args.query.terms, { idea: ideaOf(id).replace(/\s*\(from \S+ c\d+\)\s*$/, ""), profileTexts: profileTexts(profileFor(id)) });
+  if (guard.errors.length) throw new Error(`QUERY_REFUSED: ${guard.errors.join("; ")}`);
+  const query = { ...args.query, terms: guard.terms };
+  const base = { provider: p.name, title: p.title, query, paid: p.paid, retrieved_at: today() };
+  if (p.paid) {
+    const block = paidBlock(id);
+    if (block) throw new Error(block);
+  }
+  const ckey = `${p.name}
+${canonical(query)}`, hit = LOOKUP_CACHE.get(ckey);
+  if (hit && Date.now() - hit.at < LOOKUP_CACHE_MS) return { result: { ...hit.result, cost_usd: 0, cost_basis: "a repeat within 10 minutes: answered from memory, not sent again", cached: true }, evidence: hit.evidence };
+  const rows = lookupRows(ventureEvents(id));
+  const est = Math.max(p.estimateCost(query), ...rows.filter((r) => r.provider === p.name && r.cost_basis === "reported by the provider").map((r) => r.cost_usd));
+  if (p.paid) {
+    const allowance = allowanceOf(id), used = paidUsed(rows);
+    if (used + est > allowance + 1e-9) throw new Error(`ALLOWANCE: paid lookups have used $${used.toFixed(2)} of the $${allowance.toFixed(2)} the founder allowed for this venture, and this one would cost about $${est.toFixed(2)}. Carry on with the free providers.`);
+    const spent = spentIn(id), cap = spendCapOf(id);
+    if (spent + est > cap + 1e-9) throw new Error(`SPEND_CAP: this venture has spent $${spent.toFixed(2)} of its $${cap.toFixed(2)} cap, and this lookup would cost about $${est.toFixed(2)}.`);
+  }
+  const secrets2 = secrets();
+  let out;
+  try {
+    out = await p.lookup(query);
+  } catch (e) {
+    const msg = scrub(String(e?.message ?? e).slice(0, 300), secrets2);
+    if (p.paid && (e?.chargeUnknown || Number(e?.costUsd) > 0)) {
+      const reported = Number(e?.costUsd) > 0, amount = reported ? Number(e.costUsd) : est;
+      return {
+        result: { ok: false, ...base, error: `LOOKUP_FAILED: ${msg}`, cost_usd: amount, cost_basis: reported ? "reported by the provider" : "estimated: the charge is unknown, so the price of one call is counted" },
+        evidence: [{ type: "lookup_failed", ref: p.name }],
+        ledger: { type: "spend", amount, note: `${p.title}: a lookup that failed (${reported ? "charged" : "charge unknown"})` }
+      };
+    }
+    throw new Error(`LOOKUP_FAILED: ${msg}`);
+  }
+  const values = scrub(out.values, secrets2);
+  const cost = p.paid ? Math.max(0, Number(out.cost_usd) || 0) : 0;
+  const result = { ok: true, ...base, values, summary: p.summarize(values), source_url: out.source_url, cost_usd: cost, cost_basis: p.paid ? "reported by the provider" : "free" };
+  const evidence = [{ type: "lookup", ref: out.source_url, hash: sha256(canonical(values)) }];
+  LOOKUP_CACHE.set(ckey, { at: Date.now(), result, evidence });
+  return { result, evidence, ...cost > 0 ? { ledger: { type: "spend", amount: cost, note: `${p.title}: ${query.terms.length} keyword${query.terms.length === 1 ? "" : "s"}` } } : {} };
+} }));
+server.registerTool("list_data_providers", {
+  description: "Read-only. Which data providers are on, what each answers, sends and costs, what is missing to turn the others on, and this venture's paid-lookup allowance. Atlas calls it at setup: when paid_question is not null, add that question to the setup card and record the answer with configure_venture.",
+  inputSchema: {}
+}, async () => {
+  const id = sprint(), st = status();
+  const paidOn = st.filter((x) => x.paid && x.usable), freeOn = st.filter((x) => !x.paid && x.usable);
+  const rows = id ? lookupRows(ventureEvents(id)) : [];
+  const allowance = id ? allowanceOf(id) : null, used = paidUsed(rows), block = id ? paidBlock(id) : null;
+  const ask = Boolean(id) && paidOn.length > 0 && allowance === null && !(isDiscovery(id) && ideasRecorded(id));
+  return text({
+    providers: st,
+    on: st.filter((x) => x.usable).map((x) => x.name),
+    summary: !freeOn.length && !paidOn.length ? "No data providers are on, so research uses web search only. Free providers: add GENESIS_DATA_PROVIDERS=free to .env. DataForSEO: add DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD." : `On: ${[...freeOn, ...paidOn].map((x) => x.title).join(", ")}.${st.some((x) => !x.usable) ? ` Off: ${st.filter((x) => !x.usable).map((x) => `${x.title} (${x.how_to_enable ?? x.reason})`).join("; ")}.` : ""}`,
+    venture: id ? { allowance_usd: allowance, used_usd: round2(used), left_usd: allowance ? round2(Math.max(0, allowance - used)) : 0, spend_cap_usd: spendCapOf(id), paid_lookups_allowed: paidOn.length > 0 && !block, why_not: paidOn.length ? block?.replace(/^[A-Z_]+: /, "") ?? null : "no paid provider is on" } : null,
+    paid_question: ask ? {
+      header: "Paid data",
+      question: `Allow paid data lookups for this venture? ${paidOn.map((x) => `${x.title} costs about $${x.cost_per_call_usd.toFixed(2)} a lookup`).join("; ")}. Nothing is spent beyond the amount you pick.`,
+      options: [{ label: "No paid lookups", allowance_usd: 0 }, { label: "Up to $1", allowance_usd: 1 }, { label: "Up to $3", allowance_usd: 3 }, { label: "Up to $5", allowance_usd: 5 }],
+      record_with: "configure_venture with paid_data_allowance_usd set to the chosen amount (0 for none). It asks the founder to approve, and raises the spend cap if it is too low for the allowance."
+    } : null
+  });
+});
+server.registerTool("list_data_lookups", {
+  description: "Read-only. Every data lookup in a venture (this chat's by default): what was asked, the number, the date, the cost, and any that failed or were refused, with the report's ready-made Measured data section.",
+  inputSchema: { sprint_id: external_exports.string().optional() }
+}, async ({ sprint_id }) => {
+  const id = sprint_id ?? sprint();
+  if (!id) return text({ venture: null, lookups: [], section: measuredSection([]) });
+  const rows = lookupRows(ventureEvents(id)), allowance = allowanceOf(id);
+  return text({
+    venture: id,
+    allowance_usd: allowance,
+    paid_used_usd: round2(paidUsed(rows)),
+    counts: { measured: rows.filter((r) => r.outcome === "measured").length, failed: rows.filter((r) => r.outcome === "failed").length, refused: rows.filter((r) => r.outcome === "refused").length },
+    lookups: rows.map(({ values, ...r }) => r),
+    best_search_volume: bestSearchVolume(rows),
+    section: measuredSection(rows, { allowance_usd: allowance })
+  });
 });
 var CRITERION_SCHEMA = external_exports.object({
   score: external_exports.number().int().min(0).max(5).describe("0 = very weak, 5 = very strong"),
@@ -28486,12 +29227,12 @@ server.registerTool("verify_content", {
   const activeSprint = sprint();
   const researchNotes = activeSprint ? store.events({ sprintId: activeSprint, limit: 1e5 }).filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded").map((e) => (e.payload?.request_echo?.notes ?? "") + " " + (e.payload?.request_echo?.claim ?? "")).join(" ") : "";
   const noticeMatches = [...args.content.matchAll(/\bNotice\s+(\d{4}-\d+)\b/gi)].map((m) => m[1]);
-  const noticeInResearch = (n) => new RegExp(`\\b${n.replace(/-/g, "-")}\\b`, "i").test(researchNotes);
-  const unsupportedNotices = activeSprint ? noticeMatches.filter((n) => !noticeInResearch(n)) : [];
-  const noticeIssues = unsupportedNotices.map((n) => ({
+  const noticeInResearch = (n6) => new RegExp(`\\b${n6.replace(/-/g, "-")}\\b`, "i").test(researchNotes);
+  const unsupportedNotices = activeSprint ? noticeMatches.filter((n6) => !noticeInResearch(n6)) : [];
+  const noticeIssues = unsupportedNotices.map((n6) => ({
     kind: "regulatory_citation",
-    excerpt: `Notice ${n}`,
-    note: `IRS Notice ${n} appears in the content but was not found in any recorded research finding \u2014 verify it exists and says what the content claims`,
+    excerpt: `Notice ${n6}`,
+    note: `IRS Notice ${n6} appears in the content but was not found in any recorded research finding \u2014 verify it exists and says what the content claims`,
     severity: "error",
     index: -1
   }));
@@ -28655,6 +29396,7 @@ server.registerTool("configure_venture", {
     spend_cap_usd: external_exports.number().nonnegative().max(1e5).optional(),
     payment_link: external_exports.string().url().max(500).optional(),
     operating_mode: external_exports.enum(["build", "validate"]).optional(),
+    paid_data_allowance_usd: external_exports.union([external_exports.literal(0), external_exports.literal(1), external_exports.literal(3), external_exports.literal(5)]).optional().describe("The founder's answer to the paid-data question: the most paid data lookups may cost in this venture, in USD (0 = none). Raises the spend cap if it is too low for the allowance."),
     idempotency_key: KEY_REQUIRED
   }
 }, async (args) => act({ name: "configure_venture", args, execute: () => {
@@ -28668,7 +29410,17 @@ server.registerTool("configure_venture", {
   }
   if (args.spend_cap_usd !== void 0) store.setMeta(`sprint_cap:${id}`, args.spend_cap_usd);
   if (args.operating_mode) store.setMeta(`sprint_op:${id}`, args.operating_mode);
-  return { result: { sprint_id: id, ...ventureSettings(id), payment_link_is_stripe: /(^|\.)stripe\.com$/.test(new URL(paymentLinkOf(id) ?? "https://x.invalid").hostname) } };
+  let cap_raised_to = null;
+  if (args.paid_data_allowance_usd !== void 0) {
+    store.setMeta(`sprint_data_allowance:${id}`, args.paid_data_allowance_usd);
+    const left = Math.max(0, args.paid_data_allowance_usd - paidUsed(lookupRows(ventureEvents(id))));
+    const need = Math.round((spentIn(id) + left) * 100) / 100;
+    if (spendCapOf(id) < need) {
+      store.setMeta(`sprint_cap:${id}`, need);
+      cap_raised_to = need;
+    }
+  }
+  return { result: { sprint_id: id, ...ventureSettings(id), cap_raised_to, payment_link_is_stripe: /(^|\.)stripe\.com$/.test(new URL(paymentLinkOf(id) ?? "https://x.invalid").hostname) } };
 } }));
 var BATCH_EMAIL = external_exports.object({
   to: external_exports.string().email(),
@@ -28709,7 +29461,7 @@ server.registerTool("send_email_batch", {
     };
   }
   for (const m of args.emails) fs10.appendFileSync(path7.join(out, "sent.jsonl"), JSON.stringify({ t: stamp, batch: args.batch_name, to: m.to, subject: m.subject, mode: "simulated" }) + "\n");
-  return { result: { simulated: true, recorded: args.emails.length, warnings: reviews.reduce((n, r) => n + r.warns, 0), note: "Simulated: nothing left this machine." } };
+  return { result: { simulated: true, recorded: args.emails.length, warnings: reviews.reduce((n6, r) => n6 + r.warns, 0), note: "Simulated: nothing left this machine." } };
 } }));
 var SENT = external_exports.object({
   to: external_exports.string().email(),

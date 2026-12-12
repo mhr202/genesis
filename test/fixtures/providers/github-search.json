@@ -1,0 +1,71 @@
+{
+ "total_count": 166771,
+ "incomplete_results": false,
+ "items": [
+  {
+   "full_name": "midday-ai/midday",
+   "html_url": "https://github.com/midday-ai/midday",
+   "description": "Invoicing, Time tracking, File reconciliation, Storage, Financial Overview & your own Assistant made for Freelancers",
+   "stargazers_count": 15157,
+   "open_issues_count": 13,
+   "pushed_at": "2026-06-13T13:40:35Z",
+   "updated_at": "2026-12-12T06:24:04Z",
+   "archived": false,
+   "license": {
+    "spdx_id": "AGPL-3.0"
+   }
+  },
+  {
+   "full_name": "invoiceninja/invoiceninja",
+   "html_url": "https://github.com/invoiceninja/invoiceninja",
+   "description": "A source-available invoice, quote, project and time-tracking app built with Laravel",
+   "stargazers_count": 10681,
+   "open_issues_count": 249,
+   "pushed_at": "2026-12-11T21:46:15Z",
+   "updated_at": "2026-12-12T07:39:26Z",
+   "archived": false,
+   "license": {
+    "spdx_id": "NOASSERTION"
+   }
+  },
+  {
+   "full_name": "idurar/idurar-erp-crm",
+   "html_url": "https://github.com/idurar/idurar-erp-crm",
+   "description": "Free Open Source ERP CRM Software Accounting Invoicing | Node.Js React",
+   "stargazers_count": 8995,
+   "open_issues_count": 492,
+   "pushed_at": "2026-12-12T01:31:44Z",
+   "updated_at": "2026-12-11T22:03:16Z",
+   "archived": false,
+   "license": {
+    "spdx_id": "AGPL-3.0"
+   }
+  },
+  {
+   "full_name": "crater-invoice-inc/crater",
+   "html_url": "https://github.com/crater-invoice-inc/crater",
+   "description": "Open Source Invoicing Solution for Individuals & Businesses",
+   "stargazers_count": 8363,
+   "open_issues_count": 425,
+   "pushed_at": "2024-08-10T09:32:07Z",
+   "updated_at": "2026-12-09T22:43:38Z",
+   "archived": false,
+   "license": {
+    "spdx_id": "AGPL-3.0"
+   }
+  },
+  {
+   "full_name": "Dolibarr/dolibarr",
+   "html_url": "https://github.com/Dolibarr/dolibarr",
+   "description": "Dolibarr ERP CRM is a modern software package to manage your company or foundation's activity (contacts, suppliers, invoices, orders, stocks, agenda, accounting, ...). it's an open source Web application (written in PHP) designed for businesses of any sizes, foundations and freelancers.",
+   "stargazers_count": 7960,
+   "open_issues_count": 1097,
+   "pushed_at": "2026-12-12T09:58:31Z",
+   "updated_at": "2026-12-12T06:40:14Z",
+   "archived": false,
+   "license": {
+    "spdx_id": "GPL-3.0"
+   }
+  }
+ ]
+}

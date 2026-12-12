@@ -26,6 +26,8 @@ Every research prompt holds:
 - the focus;
 - the venture folder;
 - what to send back (the method's decision summary).
+- which data sources are on, and the paid allowance left (from `list_data_providers`), so the agent uses them as the
+  method's "Measured data" section says.
 
 For an idea from discovery, add its signals as leads to re-check and record in this venture.
 - **Quick:** one `research` agent with the whole brief: 10 to 15 findings, and stop once every question has at least
@@ -84,6 +86,9 @@ It must weigh the critique itself, because the evaluator did not see it. After *
 ## 7. Founder fit and goal math
 For an idea from discovery, `validation_pipeline` returns the founder fit and the goal math, computed from the profile
 and the idea's price. They go into the report and onto the card. Nothing to do for an idea without a profile.
+The goal math says where the number of reachable buyers came from: a measured monthly search volume when a data
+lookup recorded one (in this venture, or in the discovery signal hunt that produced the idea), otherwise "assumed,
+not measured". Use the same wording in the report.
 
 ## 8. Report
 Write `<venture>/validation-report.md`, plain and short, from the record:
@@ -101,9 +106,12 @@ Write `<venture>/validation-report.md`, plain and short, from the record:
 5. **Founder fit and goal math**, when step 7 returned them.
 6. **What the critic challenged**, and how the decision answered.
 7. **Contradictions.**
-8. **Still unknown**, each with the cheapest test the agents could run.
-9. **If you build it**, labelled as suggestions.
-10. **Sources**, with dates.
+8. **Measured data:** paste the `section` from `list_data_lookups` as it is. It lists each lookup with its number,
+   date and cost, a line for each lookup that failed, and the paid total. Leave this section out only when no data
+   source is on.
+9. **Still unknown**, each with the cheapest test the agents could run.
+10. **If you build it**, labelled as suggestions.
+11. **Sources**, with dates.
 
 ## 9. Card
 Call `render_verdict_card`. It writes `<venture>/verdict-card.svg`, plus a PNG when `rsvg-convert` is installed. In the

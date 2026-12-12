@@ -33,7 +33,9 @@ leaves this machine is web research.
   `send_email_batch`, `create_stripe_product`, `charge_customer`, `record_payment` or `record_spend`.
 
 ## 0. Set up
-`ping`, then ask **one AskUserQuestion call with two questions**:
+`ping`, then `begin_sprint` with a short working `name` taken from the idea, `idea`, `operating_mode: "validate"`,
+`run_mode: "simulated"` and `spend_cap_usd: 0`. Then `list_data_providers`. Then ask **one AskUserQuestion call with
+two questions, or three when `paid_question` is not null**:
 - **Depth** (header "Depth"):
   - **Quick (Recommended)**: one research agent, about 10 to 15 findings. Several minutes.
   - **Deep**: every question answered from at least two independent sources, about 25 to 40 findings, three research
@@ -43,10 +45,13 @@ leaves this machine is web research.
   - **Competition**: who already sells it, their prices, where they fall short.
   - **Reaching buyers**: where the buyers are and how to reach them.
   - **Legal and timing**: rules, licences, deadlines, whether now is a good time.
+- **Paid data** (only when `paid_question` is not null): ask its `question` with its four options, in order.
+  Record the answer with `configure_venture` and `paid_data_allowance_usd` (0, 1, 3 or 5), even when the answer is
+  no. That call asks the founder to approve it; the approval is the recorded consent, and it raises the spend cap to
+  fit the allowance. Lookups within the allowance then run without asking again.
 
-Then `begin_sprint` with a short working `name` taken from the idea, `idea`, `operating_mode: "validate"`,
-`run_mode: "simulated"` and `spend_cap_usd: 0`. Run `grounding_check` on the idea sentence. Post the venture name,
-depth, focus and folder to the feed.
+Run `grounding_check` on the idea sentence. Post the venture name, depth, focus and folder to the feed, and say in one
+line which data sources are on (`list_data_providers` `summary`). If none are on, say research uses web search only.
 
 ## 1. Run the validation pipeline
 Call `validation_pipeline`. It returns the one sequence of checks every idea goes through:

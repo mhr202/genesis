@@ -1630,6 +1630,10 @@ var init_registry = __esm({
       // The substitution test (ADR-015): the substitution agent records it; the critic and decision agents read it.
       "mcp__genesis-actions__record_substitution",
       "mcp__genesis-actions__list_substitution",
+      // Data providers (ADR-018): data_lookup is research-only via gates.json; the two listings are read-only.
+      "mcp__genesis-actions__data_lookup",
+      "mcp__genesis-actions__list_data_providers",
+      "mcp__genesis-actions__list_data_lookups",
       // Phase 4.2: role agents may *request* a specialist. Review/activate/cancel/retire/list/get are Atlas-only
       // via gates.json and are deliberately absent here, so no definition can list them.
       "mcp__genesis-actions__request_specialist",

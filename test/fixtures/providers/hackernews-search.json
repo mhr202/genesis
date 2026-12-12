@@ -1,0 +1,54 @@
+{
+ "hits": [
+  {
+   "title": "PayPal has restricted our account after we invoiced a key containing \u201cALEP\u201d",
+   "url": "https://twitter.com/littlesnitch/status/1640436716895870985",
+   "points": 688,
+   "num_comments": 698,
+   "created_at": "2023-03-28T07:48:38Z",
+   "created_at_i": 1679989718,
+   "objectID": "35337210"
+  },
+  {
+   "title": "Founding a company in Germany: \u20ac9600, 152 days and I still can't send an invoice",
+   "url": "https://paolino.me/founding-a-company-in-germany/",
+   "points": 608,
+   "num_comments": 755,
+   "created_at": "2026-06-24T12:31:43Z",
+   "created_at_i": 1782304303,
+   "objectID": "48658718"
+  },
+  {
+   "title": "Show HN: Invoice Dragon \u2013 An open source app to create PDF invoices",
+   "url": "https://invoicedragon.com/",
+   "points": 564,
+   "num_comments": 175,
+   "created_at": "2023-07-25T11:45:06Z",
+   "created_at_i": 1690285506,
+   "objectID": "36860898"
+  },
+  {
+   "title": "PayPal phishing scam uses invoices sent via PayPal",
+   "url": "https://krebsonsecurity.com/2022/08/paypal-phishing-scam-uses-invoices-sent-via-paypal/",
+   "points": 320,
+   "num_comments": 133,
+   "created_at": "2022-08-18T15:35:06Z",
+   "created_at_i": 1660836906,
+   "objectID": "32511086"
+  },
+  {
+   "title": "Show HN: Real-time AI (audio/video in, voice out) on an M3 Pro with Gemma E2B",
+   "url": "https://github.com/fikrikarim/parlor",
+   "points": 298,
+   "num_comments": 38,
+   "created_at": "2026-04-05T17:53:19Z",
+   "created_at_i": 1775411599,
+   "objectID": "47652007"
+  }
+ ],
+ "nbHits": 13986,
+ "page": 0,
+ "nbPages": 200,
+ "hitsPerPage": 5,
+ "query": "invoice"
+}

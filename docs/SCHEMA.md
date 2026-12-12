@@ -47,61 +47,13 @@ Store: `.genesis/genesis.db` (SQLite, WAL). Module: `mcp/store.js` — the only 
 - `verification` — `verification` column + `evidence`; `causation_id` = target.
 - `system` — anything operational (`{message}`), including legacy lines that could not be classified.
 - `action` with `action = record_research` (Phase 3A) — a research finding. Always `mode = live`, `lifecycle = succeeded`, `verification = unverified`. `payload.request_echo` holds `{question, claim, status ∈ supported|contradicted|unsupported|unknown, confidence ∈ high|medium|low, temporal ∈ current|historical|projection|unverified_time_sensitive, as_of?, notes?, source_details[]}`; `evidence[]` holds one `{type: "source", ref: <url>, hash}` per retrieved source and one `{type: "search", ref: <query>}` per search run. Validation (`mcp/grounding.js` `validateFinding`): supported/contradicted need ≥1 http(s) source with `retrieved_at`; unsupported/unknown need ≥1 search; `high` confidence needs a primary source or two sources. Findings never create ledger rows and cannot be verified by the research agent (it has no verification tool).
+  Since 0.7.0 a finding may also cite data lookups (`measured: [<data_lookup event id>]`). The server builds one source per lookup with `tier = "measured"` and `kind = "measured"`, carrying `{provider, lookup_id, query, values, cost_usd}` copied from the lookup, and adds one `{type: "measured", ref: <lookup event id>, hash: sha256(canonical(values))}` to `evidence[]`. The evidence rank is measured > primary > secondary > tertiary (`EVIDENCE_RANK` in `mcp/grounding.js`); a measured source alone allows `high` confidence. An agent cannot set the measured tier on a source it supplies.
+- `action` with `action = data_lookup` (0.7.0, ADR-018) — one request to a data provider. Always `mode = live`. `attempted.payload.request` holds `{provider, query: {terms[], country?, language?, site?}}` (never a key). On success, `succeeded.payload.result` holds `{ok: true, provider, title, query, paid, retrieved_at, values, summary, source_url, cost_usd, cost_basis, cached?}` and `evidence[]` one `{type: "lookup", ref: <source_url>, hash: sha256(canonical(values))}`. A paid call that may have been charged but returned nothing (a timeout, a dropped connection, or an error the provider charged for) is also `succeeded`, with `{ok: false, error, cost_usd, cost_basis}` and evidence `{type: "lookup_failed", ref: <provider>}`. Any other failure, and every refusal before a request is sent (`PROVIDER_OFF`, `QUERY_REFUSED`, `NO_CONSENT`, `ALLOWANCE`, `SPEND_CAP`, `PAID_REFUSED`), is a `failed` event whose `payload.error` starts with that code or with `LOOKUP_FAILED: <provider>: …`. A paid lookup with a cost above zero adds a `ledger` row `{type: "spend", amount: cost_usd}` in the same transaction, so it counts against the venture's spend cap. Provider keys are scrubbed from every error and result before anything is recorded.
+- Venture metadata `sprint_data_allowance:<sprint id>` — the founder's paid-lookup allowance in USD (0, 1, 3 or 5), set only by `configure_venture` (founder-gated). Absent means the founder has not been asked.
 
 ### Validation rules (enforced in `validateEvent` / `_insert`)
 
-- Enum membership on every state column; `evidence` items need non-empty `{type, ref}` with `type` matching `^[a-z][a-z0-9_-]{0,31}# Genisis event schema — version 1
-
-Store: `.genesis/genesis.db` (SQLite, WAL). Module: `mcp/store.js` — the only code that writes. Decision record: `docs/decisions/ADR-001-event-store.md`.
-
-## Principles
-
-1. **Append-only.** `events` rows are never updated or deleted (database triggers abort both). Corrections are new events that reference the old one.
-2. **Every fact has three independent states** — *how* it ran (`mode`), *where* it is in its life (`lifecycle`), and *whether anyone has checked it* (`verification`).
-3. **Money is never a bare number.** Revenue and spend are reported per `mode × verification`; the dashboard may not add buckets together.
-4. **Attribution comes from the harness.** `agent_type`/`agent_id` are copied from Claude Code hook payloads; what a model *says* about itself is kept separately as `claimed_agent`.
-5. **Tamper-evident, not tamper-proof.** Each row's `hash` = SHA-256(`prev_hash` + "\n" + canonical JSON of the hashed fields), and after every committed append the store writes `{count, head}` to `chain.anchor.json` beside the database. `verifyChain()` detects non-privileged edits, insertions, reorders and middle deletions through the chain, and tail truncation through the anchor. A privileged editor with filesystem access can still rewrite both; anchoring outside the agent's reach is Phase 6. `legacy_events` is append-only too, and `verifyLegacy()` cross-checks raw hashes against derived evidence.
-
-## Table `events`
-
-| Column | Type | Required | Meaning |
-|---|---|---|---|
-| `seq` | integer PK | auto | Insertion order |
-| `id` | text, unique | yes | UUID |
-| `ts` | text | yes | ISO-8601 UTC. For legacy imports, the original timestamp. |
-| `schema_version` | integer | yes | `1` |
-| `sprint_id` | text | no | Sprint the event belongs to (`baseline-2026-11-01`, `sprint-<ulid>`, …) |
-| `task_id` | text | no | Task within the sprint |
-| `kind` | enum | yes | `action` · `gate` · `feed` · `ledger` · `lifecycle` · `decision` · `verification` · `system` |
-| `action` | text | action, gate | Tool/action name (`send_email`, …) |
-| `mode` | enum | action, ledger | `simulated` (effect faked) · `test` (sandbox / local environment) · `live` (real world). **Set by server code from configuration and provider responses — never from a tool argument.** |
-| `lifecycle` | enum | action, ledger | `planned` · `attempted` · `succeeded` · `failed`. One event per transition, linked by `correlation_id`; `causation_id` points at the `attempted` event. |
-| `verification` | enum | see rules | `unverified` · `verified` · `disputed`. Ledger rows are always stored `unverified`; their effective state is the latest `verification` event that targets them. |
-| `agent_type`, `agent_id` | text | no | From the hook payload (`attribution = hook`) |
-| `attribution` | enum | yes | `hook` · `claimed` · `system` · `legacy` |
-| `claimed_agent` | text | no | The `agent` argument a model supplied (untrusted) |
-| `idempotency_key` | text | no | Caller-supplied key for business actions |
-| `correlation_id` | text | no | `idem:<key>` when a key exists, else `arg:<sha256(action + canonical args)[:24]>`. Computed identically by hooks and server so gate and action events join. |
-| `causation_id` | text | verification | The event that caused this one (for `verification`: the fact being verified) |
-| `artifact_hash` | text | no | SHA-256 of the produced artifact (deployed HTML, sent email body, …) |
-| `evidence` | JSON array | see rules | `[{type, ref, hash?}]` — provider ids, URLs, file refs, bank records, legacy line refs |
-| `payload` | JSON object | yes | Kind-specific detail (below) |
-| `prev_hash`, `hash` | text | auto | Chain |
-
-### Payloads by kind
-
-- `action` — `attempted`: `{request (redacted), attempt, recovered}`; `succeeded`: `{result}`; `failed`: `{error}`.
-- `ledger` — `{type: revenue|spend, amount ≥ 0, currency, note?, customer?}`.
-- `gate` — `{level: auto|gated|prohibited, decision: allow|ask|deny, summary?, resolves?, resolution?}`. A later gate event with `resolves: <gate event id>` and `resolution: approved|denied` records the human decision.
-- `feed` — `{text}`.
-- `lifecycle` — `{event: SubagentStart|SubagentStop|Stop|…}` plus `agent_type/agent_id` columns.
-- `decision` — `{outcome, rationale?, options?}` (used from Phase 3).
-- `verification` — `verification` column + `evidence`; `causation_id` = target.
-- `system` — anything operational (`{message}`), including legacy lines that could not be classified.
-
-### Validation rules (enforced in `validateEvent` / `_insert`)
-
-; `payload` and `evidence` are JSON-round-tripped before validation so what is hashed is exactly what is stored.
+- Enum membership on every state column; `evidence` items need non-empty `{type, ref}` with `type` matching `^[a-z][a-z0-9_-]{0,31}$`; `payload` and `evidence` are JSON-round-tripped before validation so what is hashed is exactly what is stored.
 - `attribution = hook` requires `agent_type`; without an explicit attribution an event is `claimed` (if it names a `claimed_agent`) or `system`. Only `verification` events may carry `verified`/`disputed`.
 - `action` needs `action`, `mode`, `lifecycle`. `ledger` needs `mode`, `lifecycle = succeeded`, `verification = unverified`, a valid `payload`.
 - `gate` needs `action` and a valid `level`/`decision`.

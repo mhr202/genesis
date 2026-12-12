@@ -1,0 +1,75 @@
+{
+ "total": 6677,
+ "time": "2026-12-12T10:03:34.554Z",
+ "objects": [
+  {
+   "package": {
+    "name": "invoice",
+    "version": "0.0.1",
+    "description": "generate pdf invoices from tex templates",
+    "date": "2013-03-22T03:24:27.388Z",
+    "links": {
+     "homepage": "https://github.com/pkrumins/invoice",
+     "repository": "git://github.com/pkrumins/invoice.git",
+     "npm": "https://www.npmjs.com/package/invoice"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@accounter/green-invoice-graphql",
+    "version": "0.8.7",
+    "description": "Graphql proxy for Green Invoice API",
+    "date": "2026-10-01T08:34:32.869Z",
+    "links": {
+     "homepage": "https://github.com/Urigo/accounter-fullstack/packages/green-invoice-graphql#readme",
+     "repository": "git+https://github.com/Urigo/accounter-fullstack.git",
+     "bugs": "https://github.com/Urigo/accounter-fullstack/issues",
+     "npm": "https://www.npmjs.com/package/@accounter/green-invoice-graphql"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "mjml-invoice",
+    "version": "3.3.5",
+    "description": "mjml-invoice",
+    "date": "2017-09-25T13:47:54.349Z",
+    "links": {
+     "homepage": "https://mjml.io",
+     "repository": "git+https://github.com/mjmlio/mjml.git",
+     "bugs": "https://github.com/mjmlio/mjml/issues",
+     "npm": "https://www.npmjs.com/package/mjml-invoice"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "@merchi/invoice",
+    "version": "1.3.24",
+    "description": "Merchi Invoice",
+    "date": "2026-12-11T21:58:59.643Z",
+    "links": {
+     "homepage": "https://github.com/merchisdk/merchi_ts/tree/main/packages/invoice#readme",
+     "repository": "git+https://github.com/merchisdk/merchi_ts.git",
+     "bugs": "https://github.com/merchisdk/merchi_ts/issues",
+     "npm": "https://www.npmjs.com/package/@merchi/invoice"
+    }
+   }
+  },
+  {
+   "package": {
+    "name": "ec-sri-invoice-signer",
+    "version": "1.8.3",
+    "description": "Ecuador SRI invoice signer.",
+    "date": "2026-11-04T21:18:28.501Z",
+    "links": {
+     "homepage": "https://github.com/bryancalisto/ec-sri-invoice-signer#readme",
+     "repository": "git+https://github.com/bryancalisto/ec-sri-invoice-signer.git",
+     "bugs": "https://github.com/bryancalisto/ec-sri-invoice-signer/issues",
+     "npm": "https://www.npmjs.com/package/ec-sri-invoice-signer"
+    }
+   }
+  }
+ ]
+}

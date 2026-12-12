@@ -1,0 +1,20 @@
+{
+ "invoice": {
+  "downloads": 92,
+  "package": "invoice",
+  "start": "2026-11-11",
+  "end": "2026-12-10"
+ },
+ "mjml-invoice": {
+  "downloads": 13091,
+  "package": "mjml-invoice",
+  "start": "2026-11-11",
+  "end": "2026-12-10"
+ },
+ "ec-sri-invoice-signer": {
+  "downloads": 13421,
+  "package": "ec-sri-invoice-signer",
+  "start": "2026-11-11",
+  "end": "2026-12-10"
+ }
+}

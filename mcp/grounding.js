@@ -299,6 +299,9 @@ export const RESEARCH_STATUS = ["supported", "contradicted", "unsupported", "unk
 export const CONFIDENCE = ["high", "medium", "low"];
 export const TEMPORAL = ["current", "historical", "projection", "unverified_time_sensitive"];
 export const TIERS = ["primary", "secondary", "tertiary"];
+// Evidence rank, strongest first. "measured" is a number a data provider returned to the server itself
+// (data_lookup); the server builds those sources from the recorded lookup, so an agent can never set this tier.
+export const EVIDENCE_RANK = ["measured", "primary", "secondary", "tertiary"];
 
 export const EXCERPT_KINDS = ["verbatim", "snippet", "paraphrase"];
 const dayBefore = (d) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
@@ -325,17 +328,18 @@ export function validateFinding(f, t = today()) {
     else if (s.retrieved_at > t || s.retrieved_at < dayBefore(t)) errs.push(`retrieved_at ${s.retrieved_at} must be today (${t}) or yesterday — cite only what this run retrieved`);
     if (s?.published !== undefined && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(s.published))) errs.push("published must be YYYY, YYYY-MM or YYYY-MM-DD");
     if (s?.published && isDate(s.retrieved_at) && String(s.published).padEnd(10, "-01".padEnd(10)).slice(0, 10) > s.retrieved_at) errs.push("published cannot be after retrieved_at");
-    if (s?.tier !== undefined && !TIERS.includes(s.tier)) errs.push("source tier must be primary|secondary|tertiary");
+    if (s?.tier !== undefined && !EVIDENCE_RANK.includes(s.tier)) errs.push("source tier must be primary|secondary|tertiary");
+    if (s?.tier === "measured" && !s.lookup_id) errs.push("a measured source must come from a recorded data lookup");
     if (s?.excerpt !== undefined && String(s.excerpt).split(/\s+/).length > 25) errs.push("excerpt must be ≤ 25 words");
     if (s?.excerpt && !EXCERPT_KINDS.includes(s.excerpt_kind)) errs.push("each excerpt needs excerpt_kind verbatim|snippet|paraphrase");
     if (s?.excerpt_kind === "paraphrase" && f.confidence === "high") errs.push("a paraphrased excerpt cannot support high confidence");
   }
   for (const q of searches) if (typeof q !== "string" || q.trim().length < 3) errs.push("each search must be a query of at least 3 characters");
-  const strong = sources.filter((s) => ["primary", "secondary"].includes(s?.tier));
+  const strong = sources.filter((s) => ["measured", "primary", "secondary"].includes(s?.tier));
   if (["supported", "contradicted"].includes(f.status)) {
     if (sources.length === 0) errs.push(`${f.status} claims need at least one retrieved source`);
     if (f.confidence !== "low" && sources.some((s) => !s?.tier)) errs.push("confidence medium/high requires a tier on every source");
-    if (f.confidence === "high" && !sources.some((s) => s?.tier === "primary") && strong.length < 2) errs.push("high confidence needs a primary source or two independent primary/secondary sources");
+    if (f.confidence === "high" && !sources.some((s) => ["measured", "primary"].includes(s?.tier)) && strong.length < 2) errs.push("high confidence needs a measured or primary source, or two independent primary/secondary sources");
     if (f.status === "contradicted" && sources.length && strong.length === 0) errs.push("contradicted needs a primary or secondary source; with tertiary sources only, record unknown");
   }
   if (["unsupported", "unknown"].includes(f.status) && searches.length === 0) errs.push(`${f.status} claims must list the searches that were run`);

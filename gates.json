@@ -32,6 +32,9 @@
   "publish_site": "gated",
   "record_sends": "auto",
   "venture_status": "auto",
+  "data_lookup": "auto",
+  "list_data_providers": "auto",
+  "list_data_lookups": "auto",
   "allowed_agents": {
     "begin_sprint": [
       "atlas"
@@ -40,6 +43,9 @@
       "atlas"
     ],
     "record_research": [
+      "research"
+    ],
+    "data_lookup": [
       "research"
     ],
     "record_evaluation": [

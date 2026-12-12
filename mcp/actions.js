@@ -13,7 +13,7 @@ import path from "node:path";
 import dns from "node:dns/promises";
 import * as OUTREACH from "./outreach.js";
 import { openStore, ConflictError, InProgressError, UncertainError, ValidationError } from "./store.js";
-import { correlationId, argsFingerprint, sha256, nowIso } from "./common.js";
+import { correlationId, argsFingerprint, sha256, nowIso, canonical } from "./common.js";
 import { loadRegistry, listRoles, findByCapability, selectRoles, DEFAULT_DIRS, ID_RE } from "./registry.js";
 import * as R from "./recruitment.js";
 import * as M from "./messaging.js";
@@ -21,6 +21,9 @@ import * as T from "./transport.js";
 import * as C from "./collaboration.js";
 import * as D from "./discovery.js";
 import * as VC from "./verdict-card.js";
+import * as P from "./providers/index.js";
+import * as DL from "./data-lookups.js";
+import { checkTerms, profileTexts } from "./providers/query-guard.js";
 import { execFile } from "node:child_process";
 import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
 
@@ -48,6 +51,7 @@ export const MODES = {
   record_profile: "simulated",                            // the founder profile for discovery; records only
   record_substitution: "simulated",                       // the substitution test's verdict; records only
   render_verdict_card: "test",                            // writes an image into the venture folder; uploads nothing
+  data_lookup: "live",                                    // a real read from a data provider; a paid one costs real money
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",                              // a bookkeeping claim, not an execution
   record_evaluation: "simulated",                          // scoring, no external calls
@@ -106,7 +110,10 @@ const opModeOf = (id) => (id ? store.getMeta(`sprint_op:${id}`) : null) ?? "vali
 const spendCapOf = (id) => { const v = Number(id ? store.getMeta(`sprint_cap:${id}`) : NaN); return Number.isFinite(v) ? v : DEFAULT_SPEND_CAP; };
 const paymentLinkOf = (id) => (id ? store.getMeta(`sprint_paylink:${id}`) : null);
 const spentIn = (id) => { const sp = store.projection({ sprintId: id }).spend; return Object.values(sp).reduce((t, m) => t + Object.values(m).reduce((a, b) => a + b, 0), 0); };
-const ventureSettings = (id) => ({ operating_mode: opModeOf(id), run_mode: runModeOf(id), spend_cap_usd: spendCapOf(id), spent_usd: id ? Math.round(spentIn(id) * 100) / 100 : 0, payment_link: paymentLinkOf(id) });
+// The founder's answer to the paid-data question (ADR-018): the most paid data lookups may cost in this venture.
+// null = never asked; 0 = no paid lookups. Only configure_venture, which the founder approves, sets it.
+const allowanceOf = (id) => { const raw = id ? store.getMeta(`sprint_data_allowance:${id}`) : null; const v = raw === null || raw === undefined ? NaN : Number(raw); return Number.isFinite(v) ? v : null; };
+const ventureSettings = (id) => ({ operating_mode: opModeOf(id), run_mode: runModeOf(id), spend_cap_usd: spendCapOf(id), spent_usd: id ? Math.round(spentIn(id) * 100) / 100 : 0, payment_link: paymentLinkOf(id), paid_data_allowance_usd: id ? allowanceOf(id) : null });
 const sprint = () => store.getMeta("current_sprint");
 // A venture started from a chat keeps its files in company/ventures/<sprint id>/ (created by begin_sprint and
 // use_venture). A sprint started with no chat session (a script, a test, a pre-tenancy run) has no such folder and
@@ -280,7 +287,7 @@ async function act({ name, args, execute }) {
     if (e instanceof InProgressError) return errorResult(`IN_PROGRESS: ${e.message}. Retry later with the same key.`);
     if (e instanceof UncertainError) return errorResult(`${e.message}. Do NOT retry with a new key; report this to the founder.`);
     if (e instanceof ValidationError) return errorResult(`INVALID: ${e.message}`);
-    if (/^(UNAUTHORIZED|IDENTITY_MISMATCH|INVALID|INVALID_TRANSITION|LIMIT|DUPLICATE_REQUEST|ACTIVATION_COLLISION|ACTIVATION_FAILED|UNKNOWN_RECIPIENT|RECIPIENT_UNAVAILABLE):/.test(e.message)) return errorResult(e.message);
+    if (/^(UNAUTHORIZED|IDENTITY_MISMATCH|INVALID|INVALID_TRANSITION|LIMIT|DUPLICATE_REQUEST|ACTIVATION_COLLISION|ACTIVATION_FAILED|UNKNOWN_RECIPIENT|RECIPIENT_UNAVAILABLE|PROVIDER_OFF|QUERY_REFUSED|NO_CONSENT|ALLOWANCE|SPEND_CAP|PAID_REFUSED|LOOKUP_FAILED|PROFILE_NOT_READY|NO_VENTURE):/.test(e.message)) return errorResult(e.message);
     return errorResult(`FAILED: ${e.message}`);
   }
 }
@@ -394,6 +401,7 @@ server.registerTool("venture_status", {
     venture: id, ...ventureSettings(id),
     stage: reached.at(-1) ?? "started", stages_done: reached,
     research_findings: done("record_research").length,
+    data_lookups: (() => { const rows = DL.lookupRows(ev.filter((e) => e.sprint_id === id)); return rows.length || allowanceOf(id) !== null ? { measured: rows.filter((r) => r.outcome === "measured").length, failed: rows.filter((r) => r.outcome === "failed").length, refused: rows.filter((r) => r.outcome === "refused").length, paid_used_usd: Math.round(DL.paidUsed(rows) * 100) / 100, allowance_usd: allowanceOf(id) } : null; })(),
     substitution: (() => { const r = done("record_substitution").at(-1)?.payload?.result; return r ? { result: r.result, tested_on: r.tested_on, recheck_on: r.recheck_on, recheck_due: today() >= r.recheck_on } : null; })(),
     discovery: (() => { const c = done("record_candidates").at(-1)?.payload?.result; return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [], finalists: c.finalists ?? c.kept ?? [], nothing_fits: c.summary?.nothing_fits ?? null } : null; })(),
     validation_report: fs.existsSync(path.join(ventureDir(id), "validation-report.md")) ? shownDir(path.join(ventureDir(id), "validation-report.md")) : null,
@@ -801,6 +809,7 @@ function isPrivateUrl(rawUrl) {
   return false;
 }
 async function checkSource(s) {
+  if (s.tier === "measured") return { http_status: null, body_hash: null, excerpt_match_pct: null, checked_at: today(), measured: true };
   if (!SOURCE_FETCH) return { http_status: null, body_hash: null, excerpt_match_pct: null, checked_at: today(), skipped: true };
   if (isPrivateUrl(s.url)) return { http_status: null, body_hash: null, excerpt_match_pct: null, checked_at: today(), error: "private_url_blocked" };
   try {
@@ -819,6 +828,7 @@ server.registerTool("record_research", {
     status: z.enum(["supported", "contradicted", "unsupported", "unknown"]), confidence: z.enum(["high", "medium", "low"]),
     temporal: z.enum(["current", "historical", "projection", "unverified_time_sensitive"]), as_of: z.string().optional(),
     sources: z.array(SOURCE).max(10).default([]), searches: z.array(z.string().min(3)).max(20).default([]), notes: z.string().max(1000).optional(),
+    measured: z.array(z.string().min(8).max(80)).max(5).optional().describe("event ids of successful data_lookup calls in this venture that the finding rests on. The server copies the provider, query, numbers and date from each lookup; a measured source ranks above any web page."),
     idempotency_key: KEY_REQUIRED,
   },
 }, async (args) => act({ name: "record_research", args, execute: async () => {
@@ -829,17 +839,30 @@ server.registerTool("record_research", {
     throw new Error(p ? `PROFILE_NOT_READY: the founder profile has a conflict the founder has not resolved (${(p.conflicts ?? []).filter((c) => !(p.conflicts_acknowledged ?? []).includes(c.id)).map((c) => c.id).join(", ")}). Ask the founder to relax it or continue anyway, and record the profile again, before any research.`
       : "PROFILE_NOT_READY: record the founder profile (record_profile) with every answer before any research.");
   }
-  const errs = validateFinding(args, today());
+  // Measured sources are built here from the recorded lookup, never from what the agent typed.
+  const cites = args.measured ?? [];
+  const measuredRows = cites.length ? DL.lookupRows(ventureEvents(sid)).filter((r) => r.outcome === "measured") : [];
+  const measured = cites.map((ref) => {
+    const hits = measuredRows.filter((r) => r.lookup_id.toLowerCase().startsWith(String(ref).trim().toLowerCase()));
+    if (hits.length !== 1) throw new Error(`INVALID finding: measured "${ref}" ${hits.length ? "matches more than one lookup; cite more of the id" : "is not a successful data_lookup in this venture"}`);
+    const r = hits[0];
+    return { url: r.source_url, title: `${r.title}: ${r.terms.join(", ")}`, retrieved_at: r.date, tier: "measured", kind: "measured",
+      excerpt: String(r.summary ?? "").split(/\s+/).slice(0, 25).join(" "), excerpt_kind: "verbatim",
+      provider: r.provider, lookup_id: r.lookup_id, query: { terms: r.terms, country: r.country, site: r.site }, values: r.values, cost_usd: r.cost_usd };
+  });
+  const sources = [...args.sources, ...measured];
+  const errs = validateFinding({ ...args, sources }, today());
   if (errs.length) throw new Error(`INVALID finding: ${errs.join("; ")}`);
-  const checks = await Promise.all(args.sources.map((s) => checkSource(s)));
-  const reachable = checks.filter((c) => c.http_status === 200).length;
+  const checks = await Promise.all(sources.map((s) => checkSource(s)));
+  const reachable = checks.filter((c) => c.http_status === 200 || c.measured).length;
   let confidence = args.confidence, adjusted = null;
-  if (SOURCE_FETCH && args.sources.length && reachable === 0 && confidence !== "low") { adjusted = confidence; confidence = "low"; }
-  const source_details = args.sources.map((s, i) => ({ ...s, fetch: checks[i] }));
+  if (SOURCE_FETCH && sources.length && reachable === 0 && confidence !== "low") { adjusted = confidence; confidence = "low"; }
+  const source_details = sources.map((s, i) => ({ ...s, fetch: checks[i] }));
   return {
-    result: { recorded: true, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, sources_reachable: reachable, sources_cited: args.sources.length },
+    result: { recorded: true, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, sources_reachable: reachable, sources_cited: sources.length, measured_cited: measured.length },
     request_echo: { question: args.question, claim: args.claim, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, as_of: args.as_of ?? null, notes: args.notes ?? null, source_details },
     evidence: [
+      ...measured.map((m) => ({ type: "measured", ref: m.lookup_id, hash: sha256(canonical(m.values ?? null)) })),
       ...args.sources.map((s, i) => ({ type: "source", ref: s.url, ...(checks[i].http_status === 200 && checks[i].body_hash ? { hash: checks[i].body_hash } : {}) })),
       ...args.searches.map((q) => ({ type: "search", ref: q })),
     ],
@@ -855,9 +878,127 @@ server.registerTool("list_research", {
   const rows = all.filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded");
   // recorded_by comes from the server-side authorization stamped on the succeeded action (the hook-attributed
   // gate that admitted it), never from the model's claim. Pre-3D rows carry no stamp and read "unattributed".
-  const findings = rows.map((e) => { const { source_details, ...echo } = e.payload.request_echo; return { event_id: e.id, ts: e.ts, recorded_by: e.payload.result?.authorized_by?.agent_type ?? "unattributed", authorized_by: e.payload.result?.authorized_by ?? null, claimed_agent: e.claimed_agent, ...echo, sources: e.evidence.filter((x) => x.type === "source").map((x) => x.ref), searches: e.evidence.filter((x) => x.type === "search").map((x) => x.ref) }; });
+  const findings = rows.map((e) => { const { source_details, ...echo } = e.payload.request_echo; return { event_id: e.id, ts: e.ts, recorded_by: e.payload.result?.authorized_by?.agent_type ?? "unattributed", authorized_by: e.payload.result?.authorized_by ?? null, claimed_agent: e.claimed_agent, ...echo, sources: e.evidence.filter((x) => x.type === "source").map((x) => x.ref), measured: e.evidence.filter((x) => x.type === "measured").map((x) => x.ref), searches: e.evidence.filter((x) => x.type === "search").map((x) => x.ref) }; });
   const filtered = (status ? findings.filter((f) => f.status === status) : findings).slice(-limit).reverse();
   return text({ today: today(), sprint_id: sid, count: filtered.length, findings: filtered });
+});
+
+// ---------- data providers (ADR-018) ----------
+// Optional measured numbers for research. Providers live in mcp/providers/; which are on depends on .env (off by
+// default). Only keywords and short phrases leave the machine (providers/query-guard.js). A paid provider needs the
+// founder's allowance for the venture, recorded with the founder-gated configure_venture; every paid call is counted
+// against that allowance and the venture's spend cap here, from the cost the provider reports.
+const ventureEvents = (id) => store.events({ sprintId: id, limit: 100_000 }).filter((e) => e.sprint_id === id);
+const ideaOf = (id) => String(ventureEvents(id).find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload?.idea ?? "");
+const parentDiscovery = (id) => /\(from (sprint-[A-Za-z0-9-]+) c\d+\)\s*$/.exec(ideaOf(id))?.[1] ?? null;
+const profileFor = (id) => profileOf(id) ?? (parentDiscovery(id) ? profileOf(parentDiscovery(id)) : null);
+const isDiscovery = (id) => store.getMeta(`sprint_purpose:${id}`) === "discovery";
+const ideasRecorded = (id) => ventureEvents(id).some((e) => e.kind === "action" && e.action === "record_candidates" && e.lifecycle === "succeeded");
+const round2 = (n) => Math.round(n * 100) / 100;
+// Why a paid lookup may not run in this venture at all (before any money is counted), or null.
+function paidBlock(id) {
+  if (isDiscovery(id) && ideasRecorded(id)) return "PAID_REFUSED: this discovery run has recorded its ideas, so screening has begun, and screening stays free. Use the free providers.";
+  const a = allowanceOf(id);
+  if (a === null) return "NO_CONSENT: the founder has not been asked about paid data lookups for this venture. Atlas asks at setup (list_data_providers gives the question) and records the answer with configure_venture.";
+  if (a === 0) return "NO_CONSENT: the founder chose no paid data lookups for this venture. Use the free providers.";
+  return null;
+}
+// Identical lookups within 10 minutes are answered from memory: nothing is sent again and nothing is charged.
+const LOOKUP_CACHE = new Map(), LOOKUP_CACHE_MS = 10 * 60_000;
+const DATA_QUERY = z.object({
+  terms: z.array(z.string().min(1).max(80)).min(1).max(20).describe("keywords or short search phrases (1 to 6 words each). Never the idea sentence, the founder profile or anything from a file or the record."),
+  country: z.string().regex(/^[A-Za-z]{2}$/).optional().describe("two-letter country code for search volume (dataforseo); default US"),
+  language: z.string().regex(/^[a-z]{2}$/).optional().describe("two-letter language code (dataforseo); default en"),
+  site: z.string().regex(/^[a-z]{2,30}$/).optional().describe("Stack Exchange site (stackexchange); default stackoverflow"),
+}).strict();
+
+server.registerTool("data_lookup", {
+  description: "Research agent only. Look up a measured number from a data provider (list_data_providers says which are on and what each answers). Send keywords or short phrases only: the idea sentence, the founder profile, file contents and anything from the record are refused in code. A paid provider runs only within the allowance the founder set for this venture. If a lookup fails, carry on with what you have. Cite a successful lookup in record_research with measured: [<event_id>].",
+  inputSchema: { agent: AGENT, provider: z.enum(P.NAMES), query: DATA_QUERY, idempotency_key: KEY_REQUIRED },
+}, async (args) => act({ name: "data_lookup", args, execute: async () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint or use_venture first");
+  const p = P.get(args.provider), st = P.status().find((x) => x.name === p.name);
+  if (!st.usable) throw new Error(`PROVIDER_OFF: ${p.title} is off (${st.reason})${st.how_to_enable ? `; to turn it on, ${st.how_to_enable}` : ""}.`);
+  if (isDiscovery(id) && !PROFILE_READY(profileOf(id))) throw new Error("PROFILE_NOT_READY: record the founder profile and resolve its conflicts before any lookup.");
+  const shape = P.validateQuery(p, args.query);
+  if (shape.length) throw new Error(`INVALID: ${shape.join("; ")}`);
+  const guard = checkTerms(args.query.terms, { idea: ideaOf(id).replace(/\s*\(from \S+ c\d+\)\s*$/, ""), profileTexts: profileTexts(profileFor(id)) });
+  if (guard.errors.length) throw new Error(`QUERY_REFUSED: ${guard.errors.join("; ")}`);
+  const query = { ...args.query, terms: guard.terms };
+  const base = { provider: p.name, title: p.title, query, paid: p.paid, retrieved_at: today() };
+  if (p.paid) { const block = paidBlock(id); if (block) throw new Error(block); }
+  const ckey = `${p.name}\n${canonical(query)}`, hit = LOOKUP_CACHE.get(ckey);
+  if (hit && Date.now() - hit.at < LOOKUP_CACHE_MS) return { result: { ...hit.result, cost_usd: 0, cost_basis: "a repeat within 10 minutes: answered from memory, not sent again", cached: true }, evidence: hit.evidence };
+  const rows = DL.lookupRows(ventureEvents(id));
+  // The estimate is the listed price, or the most this provider has actually charged here, whichever is higher.
+  const est = Math.max(p.estimateCost(query), ...rows.filter((r) => r.provider === p.name && r.cost_basis === "reported by the provider").map((r) => r.cost_usd));
+  if (p.paid) {
+    const allowance = allowanceOf(id), used = DL.paidUsed(rows);
+    if (used + est > allowance + 1e-9) throw new Error(`ALLOWANCE: paid lookups have used $${used.toFixed(2)} of the $${allowance.toFixed(2)} the founder allowed for this venture, and this one would cost about $${est.toFixed(2)}. Carry on with the free providers.`);
+    const spent = spentIn(id), cap = spendCapOf(id);
+    if (spent + est > cap + 1e-9) throw new Error(`SPEND_CAP: this venture has spent $${spent.toFixed(2)} of its $${cap.toFixed(2)} cap, and this lookup would cost about $${est.toFixed(2)}.`);
+  }
+  const secrets = P.secrets();
+  let out;
+  try { out = await p.lookup(query); }
+  catch (e) {
+    const msg = P.scrub(String(e?.message ?? e).slice(0, 300), secrets);
+    // A paid call that may have been charged is still counted: the reported cost, or the price of one call when
+    // the charge is unknown (a timeout or a dropped connection). It is never retried (providers/http.js).
+    if (p.paid && (e?.chargeUnknown || Number(e?.costUsd) > 0)) {
+      const reported = Number(e?.costUsd) > 0, amount = reported ? Number(e.costUsd) : est;
+      return { result: { ok: false, ...base, error: `LOOKUP_FAILED: ${msg}`, cost_usd: amount, cost_basis: reported ? "reported by the provider" : "estimated: the charge is unknown, so the price of one call is counted" },
+        evidence: [{ type: "lookup_failed", ref: p.name }], ledger: { type: "spend", amount, note: `${p.title}: a lookup that failed (${reported ? "charged" : "charge unknown"})` } };
+    }
+    throw new Error(`LOOKUP_FAILED: ${msg}`);
+  }
+  const values = P.scrub(out.values, secrets);
+  const cost = p.paid ? Math.max(0, Number(out.cost_usd) || 0) : 0;
+  const result = { ok: true, ...base, values, summary: p.summarize(values), source_url: out.source_url, cost_usd: cost, cost_basis: p.paid ? "reported by the provider" : "free" };
+  const evidence = [{ type: "lookup", ref: out.source_url, hash: sha256(canonical(values)) }];
+  LOOKUP_CACHE.set(ckey, { at: Date.now(), result, evidence });
+  return { result, evidence, ...(cost > 0 ? { ledger: { type: "spend", amount: cost, note: `${p.title}: ${query.terms.length} keyword${query.terms.length === 1 ? "" : "s"}` } } : {}) };
+} }));
+
+server.registerTool("list_data_providers", {
+  description: "Read-only. Which data providers are on, what each answers, sends and costs, what is missing to turn the others on, and this venture's paid-lookup allowance. Atlas calls it at setup: when paid_question is not null, add that question to the setup card and record the answer with configure_venture.",
+  inputSchema: {},
+}, async () => {
+  const id = sprint(), st = P.status();
+  const paidOn = st.filter((x) => x.paid && x.usable), freeOn = st.filter((x) => !x.paid && x.usable);
+  const rows = id ? DL.lookupRows(ventureEvents(id)) : [];
+  const allowance = id ? allowanceOf(id) : null, used = DL.paidUsed(rows), block = id ? paidBlock(id) : null;
+  const ask = Boolean(id) && paidOn.length > 0 && allowance === null && !(isDiscovery(id) && ideasRecorded(id));
+  return text({
+    providers: st,
+    on: st.filter((x) => x.usable).map((x) => x.name),
+    summary: !freeOn.length && !paidOn.length ? "No data providers are on, so research uses web search only. Free providers: add GENESIS_DATA_PROVIDERS=free to .env. DataForSEO: add DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD."
+      : `On: ${[...freeOn, ...paidOn].map((x) => x.title).join(", ")}.${st.some((x) => !x.usable) ? ` Off: ${st.filter((x) => !x.usable).map((x) => `${x.title} (${x.how_to_enable ?? x.reason})`).join("; ")}.` : ""}`,
+    venture: id ? { allowance_usd: allowance, used_usd: round2(used), left_usd: allowance ? round2(Math.max(0, allowance - used)) : 0, spend_cap_usd: spendCapOf(id), paid_lookups_allowed: paidOn.length > 0 && !block, why_not: paidOn.length ? block?.replace(/^[A-Z_]+: /, "") ?? null : "no paid provider is on" } : null,
+    paid_question: ask ? {
+      header: "Paid data",
+      question: `Allow paid data lookups for this venture? ${paidOn.map((x) => `${x.title} costs about $${x.cost_per_call_usd.toFixed(2)} a lookup`).join("; ")}. Nothing is spent beyond the amount you pick.`,
+      options: [{ label: "No paid lookups", allowance_usd: 0 }, { label: "Up to $1", allowance_usd: 1 }, { label: "Up to $3", allowance_usd: 3 }, { label: "Up to $5", allowance_usd: 5 }],
+      record_with: "configure_venture with paid_data_allowance_usd set to the chosen amount (0 for none). It asks the founder to approve, and raises the spend cap if it is too low for the allowance.",
+    } : null,
+  });
+});
+
+server.registerTool("list_data_lookups", {
+  description: "Read-only. Every data lookup in a venture (this chat's by default): what was asked, the number, the date, the cost, and any that failed or were refused, with the report's ready-made Measured data section.",
+  inputSchema: { sprint_id: z.string().optional() },
+}, async ({ sprint_id }) => {
+  const id = sprint_id ?? sprint();
+  if (!id) return text({ venture: null, lookups: [], section: DL.measuredSection([]) });
+  const rows = DL.lookupRows(ventureEvents(id)), allowance = allowanceOf(id);
+  return text({
+    venture: id, allowance_usd: allowance, paid_used_usd: round2(DL.paidUsed(rows)),
+    counts: { measured: rows.filter((r) => r.outcome === "measured").length, failed: rows.filter((r) => r.outcome === "failed").length, refused: rows.filter((r) => r.outcome === "refused").length },
+    lookups: rows.map(({ values, ...r }) => r),
+    best_search_volume: DL.bestSearchVolume(rows),
+    section: DL.measuredSection(rows, { allowance_usd: allowance }),
+  });
 });
 
 // ---------- evaluation (judgment layer) ----------
@@ -1251,7 +1392,9 @@ server.registerTool("send_email", {
 server.registerTool("configure_venture", {
   description: "GATED (the founder approves). Change this venture's settings: raise or lower the spend cap, set the Stripe payment link the landing page uses (a link the founder created in their own Stripe dashboard; not a secret), or switch between build and validate. Never sets a key or password.",
   inputSchema: { agent: AGENT, spend_cap_usd: z.number().nonnegative().max(100000).optional(), payment_link: z.string().url().max(500).optional(),
-    operating_mode: z.enum(["build", "validate"]).optional(), idempotency_key: KEY_REQUIRED },
+    operating_mode: z.enum(["build", "validate"]).optional(),
+    paid_data_allowance_usd: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(5)]).optional().describe("The founder's answer to the paid-data question: the most paid data lookups may cost in this venture, in USD (0 = none). Raises the spend cap if it is too low for the allowance."),
+    idempotency_key: KEY_REQUIRED },
 }, async (args) => act({ name: "configure_venture", args, execute: () => {
   const id = sprint();
   if (!id) throw new Error("NO_VENTURE: call begin_sprint or use_venture first");
@@ -1263,7 +1406,15 @@ server.registerTool("configure_venture", {
   }
   if (args.spend_cap_usd !== undefined) store.setMeta(`sprint_cap:${id}`, args.spend_cap_usd);
   if (args.operating_mode) store.setMeta(`sprint_op:${id}`, args.operating_mode);
-  return { result: { sprint_id: id, ...ventureSettings(id), payment_link_is_stripe: /(^|\.)stripe\.com$/.test(new URL(paymentLinkOf(id) ?? "https://x.invalid").hostname) } };
+  let cap_raised_to = null;
+  if (args.paid_data_allowance_usd !== undefined) {
+    store.setMeta(`sprint_data_allowance:${id}`, args.paid_data_allowance_usd);
+    // One approval covers both: the cap must leave room for what is left of the allowance (ADR-018).
+    const left = Math.max(0, args.paid_data_allowance_usd - DL.paidUsed(DL.lookupRows(ventureEvents(id))));
+    const need = Math.round((spentIn(id) + left) * 100) / 100;
+    if (spendCapOf(id) < need) { store.setMeta(`sprint_cap:${id}`, need); cap_raised_to = need; }
+  }
+  return { result: { sprint_id: id, ...ventureSettings(id), cap_raised_to, payment_link_is_stripe: /(^|\.)stripe\.com$/.test(new URL(paymentLinkOf(id) ?? "https://x.invalid").hostname) } };
 } }));
 
 const BATCH_EMAIL = z.object({ to: z.string().email(), subject: z.string().min(1).max(200), body: z.string().min(20).max(4000), organization: z.string().max(200).optional(),

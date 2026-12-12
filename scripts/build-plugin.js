@@ -50,7 +50,8 @@ write(".claude-plugin/plugin.json", JSON.stringify({
   supportUrl: "https://github.com/mhr202/genesis/issues",
   privacyPolicyUrl: "https://github.com/mhr202/genesis/blob/main/docs/PRIVACY.md",
   // Declarative only (it allows and blocks nothing). Research source checks also fetch the URLs agents cite; see README.
-  network: { hosts: ["api.stripe.com", "api.netlify.com"] },
+  // The data providers (mcp/providers/) are off unless .env turns them on; see docs/PRIVACY.md.
+  network: { hosts: ["api.stripe.com", "api.netlify.com", "api.dataforseo.com", "hn.algolia.com", "api.github.com", "registry.npmjs.org", "api.npmjs.org", "api.stackexchange.com"] },
 }, null, 2) + "\n");
 // The directory listing icon (square PNG; assets/icon.svg is its source, rendered with rsvg-convert -w 1024).
 write(".claude-plugin/icon.png", fs.readFileSync(path.join(ROOT, "assets", "icon.png")));
@@ -89,6 +90,10 @@ Install it from a Code chat in the Claude desktop app, or from \`claude\` in a t
 - The web pages that research findings cite, with a plain GET request, to check that the source exists and
   says what was quoted. Turn this off with \`GENESIS_SOURCE_FETCH=off\`.
 - DNS lookups, to check whether a domain name is taken.
+- Data sources for research, only those you turn on in \`.env\` (all off by default): Hacker News
+  (\`hn.algolia.com\`), GitHub (\`api.github.com\`), npm (\`registry.npmjs.org\`, \`api.npmjs.org\`) and Stack
+  Exchange (\`api.stackexchange.com\`) with \`GENESIS_DATA_PROVIDERS=free\`, and DataForSEO (\`api.dataforseo.com\`, paid)
+  with its login and password, within the amount you allow for each venture. Only keywords are sent.
 
 Email goes only through the Gmail connector you connect in Claude, after your approval. Apart from these, the
 plugin's own code sends nothing; the research agent also uses Claude's own web search and fetch tools. The author

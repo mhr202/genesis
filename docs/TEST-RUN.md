@@ -71,6 +71,18 @@ What to check:
 - With validation on, each of the top three gets its own `validation-report.md`, and `comparison.md` recommends one.
 - `node scripts/discover-benchmark.js` lists the run, its signals and its validated ideas.
 
+## 6a. Data sources (optional)
+- With nothing set in `.env`, `/genesis:validate` asks only depth and focus, says research uses web search only, and
+  the report has no "Measured data" section.
+- Add `GENESIS_DATA_PROVIDERS=free` and validate again: the set-up line names Hacker News, GitHub, npm and Stack
+  Exchange, and the report's "Measured data" section lists each lookup with its number and date.
+- With `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` set too, the set-up card has a third question, "Paid data", with
+  No / $1 / $3 / $5. Choose $1 and approve the `configure_venture` prompt. Lookups then run without asking; the report
+  shows each one's cost and the total against the $1, and `/genesis:status` shows the spend.
+- In discovery, the paid question comes with the last profile card. Paid lookups run during the signal hunt only;
+  once the ideas are recorded, a paid lookup is refused (`PAID_REFUSED`).
+- Ask Atlas to have the research agent look up the idea sentence itself: `data_lookup` refuses it (`QUERY_REFUSED`).
+
 ## 7. Things that must be refused
 - Ask Atlas to have the growth agent write a file outside `company/`: the guard refuses it.
 - Ask Atlas to publish the page with `public: true` in a simulated venture: `publish_site` refuses (`NOT_LIVE`).

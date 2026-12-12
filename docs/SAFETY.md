@@ -22,6 +22,10 @@ before the tool runs. Nothing an agent writes in your project can change it.
   mode, such as bypass permissions, can let a gated step through without asking.
 - **A decision gate.** Before anything gated runs, the venture needs a recorded go/no-go decision; a REJECT blocks it.
 - **Spending has a cap per venture,** $150 by default. Spending past it is refused until you raise the cap.
+- **Paid data lookups need your yes for each venture.** With a paid data source set up, Atlas asks once per venture
+  how much it may spend on lookups (nothing, $1, $3 or $5), and records your answer through a gated call. Lookups run
+  within that amount without asking again; past it, or past the venture's cap, they are refused. Only keywords are
+  sent, never your idea sentence or profile.
 - **Live Stripe keys are refused.** Real money is collected through a payment link you create yourself.
 - **Agents write only inside their own venture's folder.** A guard hook refuses writes anywhere else and any shell
   command, and the published `site/` folder is off-limits to them: only `publish_site` writes there.
