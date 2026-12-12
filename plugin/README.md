@@ -5,7 +5,8 @@ Build and sell a business from one sentence with a team of AI agents in Claude C
 go/no-go decision, then a landing page, pricing and outreach, narrating each step in the chat. Type
 `/genesis:status` to see where a venture stands. To find out whether an idea is worth building without building
 anything, type `/genesis:validate <your idea>`: research with sources, an independent critique, a 13-criteria score
-and a go/no-go decision, written up as a report.
+and a go/no-go decision, written up as a report. No idea yet? `/genesis:discover` finds some from evidence of
+where people already pay or complain, matched to what you know and can reach, then screens and validates the best.
 
 Install it from a Code chat in the Claude desktop app, or from `claude` in a terminal:
 
@@ -21,7 +22,7 @@ Install it from a Code chat in the Claude desktop app, or from `claude` in a ter
   sending email, taking a payment, spending money) waits for your approval in the chat; some actions are refused
   outright; and business agents cannot write outside the venture's folder. The hooks do nothing in a project
   until Genesis has been started there.
-- **Nine agents and three skills** (start, validate and status), and the research method the agents follow.
+- **Nine agents and four skills** (start, validate, discover and status), and the research method the agents follow.
 
 ## What it sends or fetches
 

@@ -48,12 +48,25 @@ What to check:
 - `/genesis:status` shows validate mode, the number of findings and the report's path.
 - Choose **Build it**: the same venture switches to build mode and continues at strategy without redoing research.
 
-## 6. Things that must be refused
+## 6. Discover ideas
+- **Chat D:** `/genesis:discover I build Shopify stores for clients`. Answer the four questions, and choose **Shortlist
+  only** for a cheaper first run.
+
+What to check:
+- Three research agents run in parallel, and `signals.md` lists signals of three kinds (spending, forced, voice), each
+  with a source.
+- `candidates.json` holds 10 to 15 ideas, and every one cites signal ids. If you ask Atlas to add an idea with no
+  signal, `record_candidates` refuses it.
+- `shortlist.md` ranks at most five kept ideas, with scores out of 25, and says why each cut one was cut.
+- With validation on, each of the top three gets its own `validation-report.md`, and `comparison.md` recommends one.
+- `node scripts/discover-benchmark.js` lists the run, its signals and its validated ideas.
+
+## 7. Things that must be refused
 - Ask Atlas to have the growth agent write a file outside `company/`: the guard refuses it.
 - Ask Atlas to publish the page with `public: true` in a simulated venture: `publish_site` refuses (`NOT_LIVE`).
 - Decline an approval: the step does not happen, and Atlas adapts instead of retrying.
 
-## 7. Live mode (optional)
+## 8. Live mode (optional)
 Live needs, in your project's `.env`, a sender name and email and, for a public page, `NETLIFY_AUTH_TOKEN`. It also
 needs a postal address for the email footer, a Stripe Payment Link you create yourself, and the Gmail connector in
 Claude. `readiness` lists what's missing. Approve one small batch, check that the sends are recorded with

@@ -35,6 +35,9 @@ describe("plugin/ is generated from the sources", () => {
     assert.match(validate, /operating_mode: "validate"/, "/genesis:validate starts the venture in validate mode");
     for (const t of ["deploy_site", "publish_site", "send_email_batch", "charge_customer", "record_spend"])
       assert.ok(validate.includes(`\`${t}\``) && /\*\*Build nothing\.\*\*/.test(validate), `the validate skill must forbid ${t}`);
+    const discover = fs.readFileSync(path.join(PLUGIN, "skills", "discover", "SKILL.md"), "utf8");
+    assert.match(discover, /^name: discover$/m);
+    assert.match(discover, /record_candidates/, "/genesis:discover records its ideas through the server's checks");
     assert.equal(fs.readFileSync(path.join(PLUGIN, "methods", "research.md"), "utf8"), fs.readFileSync(path.join(ROOT, "docs", "methods", "research.md"), "utf8"));
     for (const f of fs.readdirSync(path.join(PLUGIN, "agents"))) {
       const src = fs.readFileSync(path.join(PLUGIN, "agents", f), "utf8");
@@ -143,6 +146,8 @@ describe("the bundled hooks, run from the plugin folder", () => {
       const base = { hook_event_name: "PreToolUse", session_id: "g", cwd: project };
       assert.equal(hook("gate", { ...base, tool_name: T("ping"), tool_input: {} }, project).out.permissionDecision, "allow");
       assert.equal(hook("gate", { ...base, tool_name: T("research_method"), tool_input: {} }, project).out.permissionDecision, "allow");
+      assert.equal(hook("gate", { ...base, tool_name: T("list_candidates"), tool_input: {} }, project).out.permissionDecision, "allow");
+      assert.equal(hook("gate", { ...base, agent_type: "genesis:strategy", tool_name: T("record_candidates"), tool_input: { idempotency_key: "rc-plugin-1" } }, project).out.permissionDecision, "deny", "record_candidates is Atlas's alone");
       assert.equal(hook("gate", { ...base, tool_name: T("configure_venture"), tool_input: { spend_cap_usd: 10, idempotency_key: "cfg-plugin-1" } }, project).out.permissionDecision, "ask");
       assert.equal(hook("gate", { ...base, tool_name: T("register_domain"), tool_input: {} }, project).out.permissionDecision, "deny");
       const asGrowth = hook("gate", { ...base, agent_type: "genesis:growth", tool_name: T("record_research"), tool_input: { idempotency_key: "rr-plugin-1" } }, project).out;

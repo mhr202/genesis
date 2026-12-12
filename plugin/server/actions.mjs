@@ -14342,13 +14342,13 @@ function _array(Class2, element, params) {
   });
 }
 function _custom(Class2, fn, _params) {
-  const norm2 = normalizeParams(_params);
-  norm2.abort ?? (norm2.abort = true);
+  const norm3 = normalizeParams(_params);
+  norm3.abort ?? (norm3.abort = true);
   const schema = new Class2({
     type: "custom",
     check: "custom",
     fn,
-    ...norm2
+    ...norm3
   });
   return schema;
 }
@@ -26599,6 +26599,160 @@ function deniedRows(store2, { sprintId }) {
   return store2.allEvents({ kind: "lifecycle", sprintId }).filter((e) => e.action === TRANSPORT_ACTION && e.payload?.event === "transport_denied" && !e.correlation_id).map((e) => ({ ts: e.ts, reason: e.payload.reason, claim_id: e.payload.claim_id ?? null, tool: e.payload.tool ?? null, caller: e.payload.caller ?? null, to: e.payload.to ?? null, instance_id: e.payload.instance_id ?? null, target_kind: e.payload.target_kind ?? null }));
 }
 
+// mcp/discovery.js
+var GENERIC_PATTERNS = [
+  [/\b(ai|gpt|chatgpt)[- ]?(powered |based )?(newsletter|writing assistant|content generator|chatbot)\b/i, "AI newsletter, writer or chatbot"],
+  [/\bchatgpt wrapper\b|\bwrapper (around|for) (chatgpt|gpt|an? llm)\b/i, "a thin wrapper around a chat model"],
+  [/\b(productivity|habit|to-?do|note[- ]taking|meditation|fitness|workout|meal[- ]?plan(ning)?|recipe|dating|budget(ing)?) app\b/i, "a consumer app in a crowded category"],
+  [/\bsocial (network|media platform) for\b/i, "a social network for a niche"],
+  [/\buber for\b|\bairbnb for\b|\bnetflix for\b|\btinder for\b/i, "an X-for-Y clone"],
+  [/\bdrop-?shipping\b|\bprint[- ]on[- ]demand\b/i, "dropshipping or print on demand"],
+  [/\b(course|coaching|ebook) (on|about) (how to )?(make money|get rich|passive income|side hustles?)\b/i, "a make-money-online course"],
+  [/\b(crypto|nft|web3|blockchain)\b/i, "crypto, NFTs or web3"],
+  [/\bnotion templates?\b(?! for)/i, "a generic Notion template"],
+  [/\bmarketplace (connecting|for) (freelancers|buyers and sellers)\b/i, "a two-sided marketplace with no supply"]
+];
+var SCREEN_CRITERIA = ["pays", "fit", "deliverable", "reachable", "speed", "size", "moat"];
+var COMMITMENTS = { side: 8, part_time: 20, full_time: 40 };
+var MODELS2 = ["commercial", "open_source", "either"];
+var AMBITIONS = ["income_soon", "side_income", "replace_salary", "big"];
+var RISKS = ["low", "medium", "high"];
+var CUSTOMERS = ["businesses", "consumers", "developers", "any"];
+function screenWeights(p = {}) {
+  const w = Object.fromEntries(SCREEN_CRITERIA.map((k) => [k, 1]));
+  const bump = (k, f) => {
+    w[k] = Math.round(w[k] * f * 100) / 100;
+  };
+  if (p.commitment === "side" || p.commitment === "part_time") {
+    bump("speed", 1.5);
+    bump("deliverable", 1.5);
+    bump("size", 0.5);
+  }
+  if (p.commitment === "full_time") {
+    bump("pays", 1.5);
+    bump("size", 1.25);
+  }
+  if (p.ambition === "income_soon") {
+    bump("speed", 2);
+    bump("pays", 1.5);
+    bump("moat", 0.5);
+  }
+  if (p.ambition === "side_income") {
+    bump("deliverable", 1.25);
+  }
+  if (p.ambition === "replace_salary") {
+    bump("pays", 1.5);
+    bump("size", 1.25);
+  }
+  if (p.ambition === "big") {
+    bump("size", 2);
+    bump("moat", 1.5);
+    bump("speed", 0.75);
+  }
+  if (p.risk === "low") {
+    bump("pays", 1.5);
+  }
+  if (p.risk === "high") {
+    bump("size", 1.25);
+  }
+  if ((p.reach ?? []).some((r) => /client|industry|network|community|audience/i.test(r))) bump("reachable", 1.25);
+  return w;
+}
+var weightedScore = (screen, w) => {
+  const max = SCREEN_CRITERIA.reduce((t, k) => t + 5 * w[k], 0);
+  return Math.round(100 * SCREEN_CRITERIA.reduce((t, k) => t + (screen[k]?.score ?? 0) * w[k], 0) / max);
+};
+function profileViolations(c, p) {
+  if (!p) return [];
+  const v = [];
+  const hours = p.hours_per_week ?? COMMITMENTS[p.commitment] ?? null;
+  if (p.budget_usd !== void 0 && c.startup_cost_usd > p.budget_usd) v.push(`costs $${c.startup_cost_usd} to start; the budget is $${p.budget_usd}`);
+  if (hours !== null && c.hours_per_week > hours) v.push(`needs ${c.hours_per_week} hours a week; the founder has ${hours}`);
+  if (p.model && p.model !== "either" && c.model !== p.model) v.push(`is ${c.model === "open_source" ? "open source" : "a commercial business"}; the founder wants ${p.model === "open_source" ? "open source" : "a commercial business"}`);
+  if (c.model === "open_source" && !(c.sustainability && c.sustainability.length >= 20)) v.push("is open source with no sustainability (how it pays its maintainers: sponsors, paid support, a hosted tier, dual licensing)");
+  const wanted = p.customers ?? ["any"];
+  if (!wanted.includes("any") && c.customer && !wanted.includes(c.customer)) v.push(`sells to ${c.customer}; the founder wants ${wanted.join(" or ")}`);
+  return v;
+}
+var genericFlag = (c) => {
+  const text2 = `${c.title ?? ""} ${c.offer ?? ""}`;
+  for (const [re, label] of GENERIC_PATTERNS) if (re.test(text2)) return label;
+  return null;
+};
+function resolveSignal(ref, findings, { anyStatus = false } = {}) {
+  const r = String(ref).trim().toLowerCase();
+  if (r.length < 8) return { error: `"${ref}" is too short; cite at least 8 characters of the event id` };
+  const hits = findings.filter((f2) => f2.id.toLowerCase().startsWith(r));
+  if (hits.length === 0) return { error: `"${ref}" matches no research finding in this venture` };
+  if (hits.length > 1) return { error: `"${ref}" matches ${hits.length} findings; cite more of the id` };
+  const f = hits[0];
+  if (!anyStatus && !["supported", "contradicted"].includes(f.status)) return { error: `"${ref}" is a finding with status ${f.status}, not evidence; a signal must be supported or contradicted with a source` };
+  return { id: f.id };
+}
+var norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function checkCandidates({ stage, candidates }, findings, profile = null) {
+  const weights = screenWeights(profile ?? {});
+  const errors = [];
+  const seen = /* @__PURE__ */ new Map();
+  const out = candidates.map((c) => {
+    const where = `${c.id} ("${c.title}")`;
+    const key = norm(c.title);
+    if (seen.has(key)) errors.push(`${where} repeats ${seen.get(key)}`);
+    seen.set(key, c.id);
+    const signals = [];
+    for (const ref of c.signals) {
+      const r = resolveSignal(ref, findings);
+      if (r.error) errors.push(`${where}: ${r.error}`);
+      else if (!signals.includes(r.id)) signals.push(r.id);
+    }
+    const generic = genericFlag(c);
+    const row2 = { ...c, signals, generic };
+    if (profile) {
+      for (const k of ["startup_cost_usd", "hours_per_week", "model", "customer", "revenue_path"]) if (c[k] === void 0 || c[k] === null || c[k] === "") errors.push(`${where} is missing ${k}, which the founder profile needs`);
+      for (const v of profileViolations(c, profile)) errors.push(`${where} ${v}`);
+    }
+    if (stage === "screened") {
+      if (!c.screen) {
+        errors.push(`${where} has no screen scores`);
+        return row2;
+      }
+      for (const k of SCREEN_CRITERIA) {
+        const s = c.screen[k];
+        if (!s) {
+          errors.push(`${where} is missing the "${k}" score`);
+          continue;
+        }
+        for (const ref of s.refs ?? []) {
+          const r = resolveSignal(ref, findings, { anyStatus: true });
+          if (r.error) errors.push(`${where} ${k}: ${r.error}`);
+        }
+      }
+      row2.total = SCREEN_CRITERIA.reduce((t, k) => t + (c.screen[k]?.score ?? 0), 0);
+      row2.score = weightedScore(c.screen, weights);
+      if (c.decision === "keep") {
+        if (signals.length < 2) errors.push(`${where} is kept on ${signals.length} signal; a kept idea needs at least two distinct signals`);
+        const current = signals.some((id) => findings.find((f) => f.id === id)?.temporal === "current");
+        if (signals.length && !current) errors.push(`${where} is kept with no current signal; at least one must hold today`);
+      }
+      if (c.decision === "keep" && generic && !(c.generic_reason && c.generic_reason.length >= 20))
+        errors.push(`${where} is flagged as generic (${generic}); cut it, or keep it with generic_reason saying which signals make this version specific`);
+      if (!c.decision) errors.push(`${where} needs decision "keep" or "cut"`);
+      if (c.decision === "cut" && !c.cut_reason) errors.push(`${where} is cut without a cut_reason`);
+    }
+    return row2;
+  });
+  if (stage === "screened") {
+    const kept = out.filter((c) => c.decision === "keep");
+    if (kept.length === 0) errors.push("a screened list must keep at least one candidate");
+    if (kept.length > 5) errors.push(`${kept.length} candidates are kept; keep at most 5`);
+    out.sort((a, b) => (b.decision === "keep") - (a.decision === "keep") || (b.score ?? 0) - (a.score ?? 0));
+    out.forEach((c, i) => {
+      c.rank = i + 1;
+    });
+  }
+  return { errors, candidates: out, weights };
+}
+
 // mcp/grounding.js
 var today = (now = /* @__PURE__ */ new Date()) => {
   const off = now.getTimezoneOffset() * 6e4;
@@ -26887,6 +27041,10 @@ var MODES2 = {
   // this machine; on the internet only in a live venture (modeOf)
   record_sends: "simulated",
   // bookkeeping of sends the Gmail connector already made
+  record_candidates: "simulated",
+  // the discovery shortlist; records only
+  record_profile: "simulated",
+  // the founder profile for discovery; records only
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",
   // a bookkeeping claim, not an execution
@@ -27263,6 +27421,10 @@ server.registerTool("venture_status", {
     stage: reached.at(-1) ?? "started",
     stages_done: reached,
     research_findings: done("record_research").length,
+    discovery: (() => {
+      const c = done("record_candidates").at(-1)?.payload?.result;
+      return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [] } : null;
+    })(),
     validation_report: fs10.existsSync(path7.join(ventureDir(id), "validation-report.md")) ? shownDir(path7.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
     pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
@@ -27284,6 +27446,98 @@ server.registerTool("research_method", {
   } catch {
     return errorResult("NOT_FOUND: the research method is missing from this install (methods/research.md)");
   }
+});
+var findingsOf = (sid) => store.events({ sprintId: sid, limit: 1e5 }).filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded").map((e) => ({ id: e.id, status: e.payload?.request_echo?.status ?? null, temporal: e.payload?.request_echo?.temporal ?? null, question: e.payload?.request_echo?.question ?? "" }));
+var profileOf = (sid) => {
+  try {
+    return JSON.parse(store.getMeta(`sprint_profile:${sid}`) ?? "null");
+  } catch {
+    return null;
+  }
+};
+var latestCandidates = (sid) => store.events({ sprintId: sid, limit: 1e5 }).filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_candidates" && e.lifecycle === "succeeded").at(-1) ?? null;
+var SCORE = external_exports.object({ score: external_exports.number().int().min(0).max(5), refs: external_exports.array(external_exports.string().min(8).max(64)).max(10).default([]), note: external_exports.string().max(300).optional() });
+var CANDIDATE = external_exports.object({
+  id: external_exports.string().regex(/^c[0-9]{1,2}$/).describe("c1, c2, ..."),
+  title: external_exports.string().min(3).max(120),
+  buyer: external_exports.string().min(3).max(200).describe("who pays, specifically"),
+  offer: external_exports.string().min(10).max(500).describe("what they get"),
+  price: external_exports.string().min(1).max(120),
+  delivery: external_exports.string().min(10).max(300).describe("how the agents produce and deliver it"),
+  kind: external_exports.enum(["service", "information", "tool", "other"]).optional(),
+  model: external_exports.enum(["commercial", "open_source"]).optional(),
+  customer: external_exports.enum(["businesses", "consumers", "developers"]).optional(),
+  startup_cost_usd: external_exports.number().nonnegative().max(1e7).optional().describe("money needed before the first payment or release"),
+  hours_per_week: external_exports.number().nonnegative().max(100).optional().describe("founder hours a week to run it once it is going"),
+  revenue_path: external_exports.string().max(300).optional().describe("how it makes money, or for open source how it sustains itself"),
+  sustainability: external_exports.string().max(300).optional().describe("open source only: how it pays its maintainers"),
+  signals: external_exports.array(external_exports.string().min(8).max(64)).min(1).max(10).describe("event ids (or 8+ character prefixes) of the research findings this idea answers"),
+  screen: external_exports.object(Object.fromEntries(SCREEN_CRITERIA.map((k) => [k, SCORE]))).optional(),
+  sellers_found: external_exports.number().int().min(0).max(1e3).optional().describe("how many existing sellers the crowdedness check found"),
+  decision: external_exports.enum(["keep", "cut"]).optional(),
+  cut_reason: external_exports.string().max(300).optional(),
+  generic_reason: external_exports.string().max(300).optional()
+});
+server.registerTool("record_profile", {
+  description: "Atlas only. Record the founder profile for a discovery venture: commitment, model (commercial or open source), money to invest, income goal, risk, customer type, country, fields, reach, skills and what they won't do. record_candidates then refuses ideas that break its limits (budget, hours, model, customer type) and weights the screen by it. Records only.",
+  inputSchema: {
+    agent: AGENT,
+    commitment: external_exports.enum(Object.keys(COMMITMENTS)),
+    hours_per_week: external_exports.number().positive().max(100).optional().describe("defaults by commitment: side 8, part_time 20, full_time 40"),
+    model: external_exports.enum(MODELS2),
+    budget_usd: external_exports.number().nonnegative().max(1e7).describe("money the founder will put in before the first payment"),
+    ambition: external_exports.enum(AMBITIONS),
+    income_goal: external_exports.string().max(200).optional().describe("e.g. $2,000 a month within 6 months"),
+    risk: external_exports.enum(RISKS),
+    customers: external_exports.array(external_exports.enum(CUSTOMERS)).min(1).max(4),
+    country: external_exports.string().max(80).optional(),
+    fields: external_exports.array(external_exports.string().min(2).max(80)).min(1).max(8),
+    reach: external_exports.array(external_exports.string().min(2).max(120)).max(8).default([]),
+    skills: external_exports.string().max(500).optional(),
+    wont_do: external_exports.array(external_exports.string().min(2).max(120)).max(10).default([]),
+    idempotency_key: KEY_REQUIRED
+  }
+}, async (args) => act({ name: "record_profile", args, execute: () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const { agent, idempotency_key, ...profile } = args;
+  profile.hours_per_week = profile.hours_per_week ?? COMMITMENTS[profile.commitment];
+  store.setMeta(`sprint_profile:${id}`, JSON.stringify(profile));
+  return { result: { recorded: true, profile, screen_weights: screenWeights(profile) }, request_echo: { profile } };
+} }));
+server.registerTool("record_candidates", {
+  description: "Atlas only. Record the discovery list of candidate ideas for this venture: stage 'generated' (the ideas, each citing the signals it answers) or 'screened' (each with five 0-5 scores: pays, fit, deliverable, reachable, speed; the crowdedness count; and keep or cut, at most 5 kept). Refuses any idea that cites no recorded supported or contradicted finding of this venture, repeated ideas, and keeping an idea flagged as generic without a reason. Records only.",
+  inputSchema: { agent: AGENT, stage: external_exports.enum(["generated", "screened"]), profile: external_exports.string().max(1e3).optional(), candidates: external_exports.array(CANDIDATE).min(1).max(20), idempotency_key: KEY_REQUIRED }
+}, async (args) => act({ name: "record_candidates", args, execute: () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const profile = profileOf(id);
+  const { errors, candidates, weights } = checkCandidates(args, findingsOf(id), profile);
+  if (errors.length) throw new Error(`INVALID candidates (nothing recorded): ${errors.slice(0, 12).join("; ")}${errors.length > 12 ? `; and ${errors.length - 12} more` : ""}`);
+  const generic = candidates.filter((c) => c.generic).map((c) => ({ id: c.id, generic: c.generic }));
+  return {
+    result: {
+      stage: args.stage,
+      count: candidates.length,
+      kept: candidates.filter((c) => c.decision === "keep").map((c) => c.id),
+      generic_flags: generic,
+      ranking: args.stage === "screened" ? candidates.map((c) => ({ rank: c.rank, id: c.id, title: c.title, score: c.score, total: c.total, decision: c.decision })) : void 0,
+      screen_weights: weights,
+      profile_applied: Boolean(profile),
+      candidates
+    },
+    request_echo: { stage: args.stage, profile: args.profile ?? null }
+  };
+} }));
+server.registerTool("list_candidates", {
+  description: "Read-only. The latest discovery candidate list of this venture (or a given venture id): stage, each idea with its resolved signals, generic flag and, once screened, scores, total, rank and keep or cut.",
+  inputSchema: { sprint_id: external_exports.string().optional() }
+}, async ({ sprint_id }) => {
+  const sid = sprint_id ?? sprint();
+  const e = sid ? latestCandidates(sid) : null;
+  if (!e) return text({ sprint_id: sid ?? null, stage: null, profile: sid ? profileOf(sid) : null, candidates: [], note: "no candidates recorded for this venture" });
+  const r = e.payload?.result ?? {};
+  return text({ sprint_id: sid, stage: r.stage, recorded_at: e.ts, profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null, screen_weights: r.screen_weights ?? null, kept: r.kept ?? [], generic_flags: r.generic_flags ?? [], candidates: r.candidates ?? [] });
 });
 server.registerTool("use_venture", {
   description: "Bind THIS chat to an existing venture by its sprint id (see list_ventures), to continue it in a new chat.",
@@ -27405,7 +27659,7 @@ server.registerTool("grounding_check", {
 });
 var SOURCE = external_exports.object({ url: external_exports.string(), title: external_exports.string().optional(), published: external_exports.string().optional(), retrieved_at: external_exports.string(), tier: external_exports.enum(["primary", "secondary", "tertiary"]).optional(), excerpt: external_exports.string().optional(), excerpt_kind: external_exports.enum(["verbatim", "snippet", "paraphrase"]).optional() });
 var SOURCE_FETCH = process.env.GENESIS_SOURCE_FETCH !== "off";
-var norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9$%.]+/g, " ").trim();
+var norm2 = (s) => String(s).toLowerCase().replace(/[^a-z0-9$%.]+/g, " ").trim();
 function isPrivateUrl(rawUrl) {
   try {
     const { hostname: hostname2 } = new URL(rawUrl);
@@ -27429,10 +27683,10 @@ async function checkSource(s) {
   try {
     const res = await fetch(s.url, { redirect: "follow", signal: AbortSignal.timeout(15e3), headers: { "User-Agent": "Mozilla/5.0 (Genisis research check)" } });
     const html = await res.text();
-    const body = norm(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "));
+    const body = norm2(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "));
     let pct = null;
     if (s.excerpt) {
-      const words = norm(s.excerpt).split(" ").filter((w) => w.length > 3);
+      const words = norm2(s.excerpt).split(" ").filter((w) => w.length > 3);
       pct = words.length ? Math.round(100 * words.filter((w) => body.includes(w)).length / words.length) : null;
     }
     return { http_status: res.status, body_hash: sha256(html), excerpt_match_pct: pct, checked_at: today() };

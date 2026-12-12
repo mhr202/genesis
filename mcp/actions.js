@@ -19,6 +19,7 @@ import * as R from "./recruitment.js";
 import * as M from "./messaging.js";
 import * as T from "./transport.js";
 import * as C from "./collaboration.js";
+import * as D from "./discovery.js";
 import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
 
 import { STATE, COMPANY, STORE_FILE, GATES_FILE, METHODS_DIR } from "./paths.js";
@@ -41,6 +42,8 @@ export const MODES = {
   deploy_site: "test",                                    // stages a file on this machine; publishes nothing
   publish_site: "test",                                   // this machine; on the internet only in a live venture (modeOf)
   record_sends: "simulated",                              // bookkeeping of sends the Gmail connector already made
+  record_candidates: "simulated",                         // the discovery shortlist; records only
+  record_profile: "simulated",                            // the founder profile for discovery; records only
   create_stripe_product: STRIPE_KEY.startsWith("sk_test_") ? "test" : "simulated",
   record_spend: "simulated",                              // a bookkeeping claim, not an execution
   record_evaluation: "simulated",                          // scoring, no external calls
@@ -385,6 +388,7 @@ server.registerTool("venture_status", {
     venture: id, ...ventureSettings(id),
     stage: reached.at(-1) ?? "started", stages_done: reached,
     research_findings: done("record_research").length,
+    discovery: (() => { const c = done("record_candidates").at(-1)?.payload?.result; return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [] } : null; })(),
     validation_report: fs.existsSync(path.join(ventureDir(id), "validation-report.md")) ? shownDir(path.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
     pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
@@ -403,6 +407,77 @@ server.registerTool("research_method", {
 }, async () => {
   try { return text({ method: fs.readFileSync(path.join(METHODS_DIR, "research.md"), "utf8") }); }
   catch { return errorResult("NOT_FOUND: the research method is missing from this install (methods/research.md)"); }
+});
+
+// ---------- discovery (/genesis:discover) ----------
+// Ideas for a founder who has none. Signals are ordinary research findings; record_candidates refuses any idea that
+// does not cite one, flags generic ideas, and computes the screen totals (see mcp/discovery.js).
+const findingsOf = (sid) => store.events({ sprintId: sid, limit: 100_000 })
+  .filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded")
+  .map((e) => ({ id: e.id, status: e.payload?.request_echo?.status ?? null, temporal: e.payload?.request_echo?.temporal ?? null, question: e.payload?.request_echo?.question ?? "" }));
+const profileOf = (sid) => { try { return JSON.parse(store.getMeta(`sprint_profile:${sid}`) ?? "null"); } catch { return null; } };
+const latestCandidates = (sid) => store.events({ sprintId: sid, limit: 100_000 })
+  .filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_candidates" && e.lifecycle === "succeeded").at(-1) ?? null;
+const SCORE = z.object({ score: z.number().int().min(0).max(5), refs: z.array(z.string().min(8).max(64)).max(10).default([]), note: z.string().max(300).optional() });
+const CANDIDATE = z.object({
+  id: z.string().regex(/^c[0-9]{1,2}$/).describe("c1, c2, ..."),
+  title: z.string().min(3).max(120), buyer: z.string().min(3).max(200).describe("who pays, specifically"),
+  offer: z.string().min(10).max(500).describe("what they get"), price: z.string().min(1).max(120),
+  delivery: z.string().min(10).max(300).describe("how the agents produce and deliver it"),
+  kind: z.enum(["service", "information", "tool", "other"]).optional(),
+  model: z.enum(["commercial", "open_source"]).optional(), customer: z.enum(["businesses", "consumers", "developers"]).optional(),
+  startup_cost_usd: z.number().nonnegative().max(10_000_000).optional().describe("money needed before the first payment or release"),
+  hours_per_week: z.number().nonnegative().max(100).optional().describe("founder hours a week to run it once it is going"),
+  revenue_path: z.string().max(300).optional().describe("how it makes money, or for open source how it sustains itself"),
+  sustainability: z.string().max(300).optional().describe("open source only: how it pays its maintainers"),
+  signals: z.array(z.string().min(8).max(64)).min(1).max(10).describe("event ids (or 8+ character prefixes) of the research findings this idea answers"),
+  screen: z.object(Object.fromEntries(D.SCREEN_CRITERIA.map((k) => [k, SCORE]))).optional(),
+  sellers_found: z.number().int().min(0).max(1000).optional().describe("how many existing sellers the crowdedness check found"),
+  decision: z.enum(["keep", "cut"]).optional(), cut_reason: z.string().max(300).optional(), generic_reason: z.string().max(300).optional(),
+});
+server.registerTool("record_profile", {
+  description: "Atlas only. Record the founder profile for a discovery venture: commitment, model (commercial or open source), money to invest, income goal, risk, customer type, country, fields, reach, skills and what they won't do. record_candidates then refuses ideas that break its limits (budget, hours, model, customer type) and weights the screen by it. Records only.",
+  inputSchema: { agent: AGENT,
+    commitment: z.enum(Object.keys(D.COMMITMENTS)), hours_per_week: z.number().positive().max(100).optional().describe("defaults by commitment: side 8, part_time 20, full_time 40"),
+    model: z.enum(D.MODELS), budget_usd: z.number().nonnegative().max(10_000_000).describe("money the founder will put in before the first payment"),
+    ambition: z.enum(D.AMBITIONS), income_goal: z.string().max(200).optional().describe("e.g. $2,000 a month within 6 months"),
+    risk: z.enum(D.RISKS), customers: z.array(z.enum(D.CUSTOMERS)).min(1).max(4),
+    country: z.string().max(80).optional(), fields: z.array(z.string().min(2).max(80)).min(1).max(8), reach: z.array(z.string().min(2).max(120)).max(8).default([]),
+    skills: z.string().max(500).optional(), wont_do: z.array(z.string().min(2).max(120)).max(10).default([]), idempotency_key: KEY_REQUIRED },
+}, async (args) => act({ name: "record_profile", args, execute: () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const { agent, idempotency_key, ...profile } = args;
+  profile.hours_per_week = profile.hours_per_week ?? D.COMMITMENTS[profile.commitment];
+  store.setMeta(`sprint_profile:${id}`, JSON.stringify(profile));
+  return { result: { recorded: true, profile, screen_weights: D.screenWeights(profile) }, request_echo: { profile } };
+} }));
+
+server.registerTool("record_candidates", {
+  description: "Atlas only. Record the discovery list of candidate ideas for this venture: stage 'generated' (the ideas, each citing the signals it answers) or 'screened' (each with five 0-5 scores: pays, fit, deliverable, reachable, speed; the crowdedness count; and keep or cut, at most 5 kept). Refuses any idea that cites no recorded supported or contradicted finding of this venture, repeated ideas, and keeping an idea flagged as generic without a reason. Records only.",
+  inputSchema: { agent: AGENT, stage: z.enum(["generated", "screened"]), profile: z.string().max(1000).optional(), candidates: z.array(CANDIDATE).min(1).max(20), idempotency_key: KEY_REQUIRED },
+}, async (args) => act({ name: "record_candidates", args, execute: () => {
+  const id = sprint();
+  if (!id) throw new Error("NO_VENTURE: call begin_sprint first");
+  const profile = profileOf(id);
+  const { errors, candidates, weights } = D.checkCandidates(args, findingsOf(id), profile);
+  if (errors.length) throw new Error(`INVALID candidates (nothing recorded): ${errors.slice(0, 12).join("; ")}${errors.length > 12 ? `; and ${errors.length - 12} more` : ""}`);
+  const generic = candidates.filter((c) => c.generic).map((c) => ({ id: c.id, generic: c.generic }));
+  return { result: { stage: args.stage, count: candidates.length, kept: candidates.filter((c) => c.decision === "keep").map((c) => c.id), generic_flags: generic,
+    ranking: args.stage === "screened" ? candidates.map((c) => ({ rank: c.rank, id: c.id, title: c.title, score: c.score, total: c.total, decision: c.decision })) : undefined,
+    screen_weights: weights, profile_applied: Boolean(profile), candidates },
+    request_echo: { stage: args.stage, profile: args.profile ?? null } };
+} }));
+
+server.registerTool("list_candidates", {
+  description: "Read-only. The latest discovery candidate list of this venture (or a given venture id): stage, each idea with its resolved signals, generic flag and, once screened, scores, total, rank and keep or cut.",
+  inputSchema: { sprint_id: z.string().optional() },
+}, async ({ sprint_id }) => {
+  const sid = sprint_id ?? sprint();
+  const e = sid ? latestCandidates(sid) : null;
+  if (!e) return text({ sprint_id: sid ?? null, stage: null, profile: sid ? profileOf(sid) : null, candidates: [], note: "no candidates recorded for this venture" });
+  const r = e.payload?.result ?? {};
+  return text({ sprint_id: sid, stage: r.stage, recorded_at: e.ts, profile: profileOf(sid) ?? e.payload?.request_echo?.profile ?? null, screen_weights: r.screen_weights ?? null, kept: r.kept ?? [], generic_flags: r.generic_flags ?? [], candidates: r.candidates ?? [] });
 });
 
 server.registerTool("use_venture", {

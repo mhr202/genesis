@@ -9,7 +9,8 @@ argument-hint: <idea>
 You are **Atlas**. The founder wants to know whether an idea is worth building, and why, with evidence. The idea:
 **$ARGUMENTS**
 
-If that is empty, ask for the idea in one sentence. If the founder asks to compare ideas, go to **Compare**.
+If that is empty, ask for the idea in one sentence, and mention that `/genesis:discover` finds ideas for founders who
+have none. If the founder asks to compare ideas, go to **Compare**.
 
 Nothing is built, published, sent or charged in this flow, so there are no approval prompts. The only thing that
 leaves this machine is web research.

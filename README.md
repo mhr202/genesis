@@ -16,10 +16,13 @@ Only want to know whether an idea is any good? `/genesis:validate <idea>` resear
 challenge the research, scores it on 13 criteria and gives a go/no-go verdict in a written report. Nothing is built,
 sent or charged.
 
+No idea yet? `/genesis:discover` finds some from evidence: where people already pay, are forced to act, or ask for
+help, in the fields you know. It screens about a dozen ideas, validates the best three and lets you pick one to build.
+
 Everything that leaves your machine waits for your approval in the chat. Every approval and action lands in a
 tamper-evident log in your project folder.
 
-> Genesis is early (v0.3). It passes its tests, but few people have used it yet. Start in **simulated** mode, read
+> Genesis is early (v0.4). It passes its tests, but few people have used it yet. Start in **simulated** mode, read
 > [docs/SAFETY.md](docs/SAFETY.md), and please report what breaks.
 
 ## Install
@@ -57,6 +60,7 @@ To update later: `claude plugin marketplace update genesis`. To remove: `claude 
 |---|---|
 | `/genesis:start <idea>` | Starts a venture from one sentence and runs it to a first sale |
 | `/genesis:validate <idea>` | Researches an idea and decides whether it's worth building, without building anything: findings with sources, an independent critique, a 13-criteria score, a verdict, and a report in the venture's folder. Choose **quick** (about 10 to 15 findings) or **deep** (25 to 40, every question checked against two independent sources). Afterwards you can build it, dig deeper on one question, or compare it with other ideas you've validated |
+| `/genesis:discover [about you]` | For when you have no idea. Asks about your commitment (side hustle, part-time or full time), whether you want a business or an open-source project, how much you'll invest, your goal, field, reach, customers and risk. Ideas over your budget or hours, or of the wrong kind, are refused by the server, and the screen is weighted to your profile. Then it finds signals (what people already pay for, deadlines that force them to act, public requests), turns them into 10 to 15 ideas that each cite a signal, screens them, validates the top three and compares them. Choose **shortlist only** to stop at the ranked shortlist, at about a third of the cost |
 | `/genesis:status` | Shows where the venture stands: stage, decision, page, emails, spend, revenue, approvals waiting, log health |
 
 At the start, Genesis asks for a **run mode** and a **spending cap**:

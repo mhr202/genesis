@@ -18,6 +18,9 @@
   "use_venture": "auto",
   "list_ventures": "auto",
   "research_method": "auto",
+  "record_candidates": "auto",
+  "record_profile": "auto",
+  "list_candidates": "auto",
   "readiness": "auto",
   "send_email_batch": "gated",
   "record_payment": "gated",
@@ -264,6 +267,12 @@
       "@specialists"
     ],
     "publish_site": [
+      "atlas"
+    ],
+    "record_candidates": [
+      "atlas"
+    ],
+    "record_profile": [
       "atlas"
     ],
     "record_sends": [
