@@ -17,7 +17,7 @@ genesis:
 ---
 
 # Method
-This skill points at the authoritative method document: **`docs/methods/research.md`**. Read it before producing any finding.
+This skill points at the authoritative method document: **`docs/methods/research.md`** (in a plugin install, the copy Atlas pastes into the prompt). Read it before producing any finding.
 
 Summary of the non-negotiables:
 1. Ground every date with `ping`'s `today`; model memory is not a calendar.
