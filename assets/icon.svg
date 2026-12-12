@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b2033"/>
+      <stop offset="1" stop-color="#0d1020"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3ddc97"/>
+      <stop offset="1" stop-color="#b8f36b"/>
+    </linearGradient>
+    <linearGradient id="seed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffcf5c"/>
+      <stop offset="1" stop-color="#ff9f43"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/><g transform="translate(512 512) scale(1.12) translate(-512 -552)">
+  <!-- ground arc -->
+  <path d="M232 742 Q512 650 792 742" fill="none" stroke="#2c3350" stroke-width="28" stroke-linecap="round"/>
+  <!-- stem -->
+  <path d="M512 706 C512 600 506 520 512 420" fill="none" stroke="#5ee39a" stroke-width="40" stroke-linecap="round"/>
+  <!-- left leaf -->
+  <path d="M506 520 C420 530 330 480 300 360 C410 350 490 410 506 520 Z" fill="url(#leaf)"/>
+  <!-- right leaf -->
+  <path d="M514 440 C560 330 660 270 760 290 C740 400 650 460 514 440 Z" fill="url(#leaf)"/>
+  <!-- seed -->
+  <circle cx="512" cy="730" r="58" fill="url(#seed)"/>
+</g></svg>

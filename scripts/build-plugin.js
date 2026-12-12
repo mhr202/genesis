@@ -45,7 +45,58 @@ write(".claude-plugin/plugin.json", JSON.stringify({
   repository: "https://github.com/mhr202/genesis",
   license: "MIT",
   keywords: ["agents", "business", "approvals", "audit-log", "human-in-the-loop"],
+  icon: ".claude-plugin/icon.png",
+  documentationUrl: "https://github.com/mhr202/genesis#readme",
+  supportUrl: "https://github.com/mhr202/genesis/issues",
+  privacyPolicyUrl: "https://github.com/mhr202/genesis/blob/main/docs/PRIVACY.md",
+  // Declarative only (it allows and blocks nothing). Research source checks also fetch the URLs agents cite; see README.
+  network: { hosts: ["api.stripe.com", "api.netlify.com"] },
 }, null, 2) + "\n");
+// The directory listing icon (square PNG; assets/icon.svg is its source, rendered with rsvg-convert -w 1024).
+write(".claude-plugin/icon.png", fs.readFileSync(path.join(ROOT, "assets", "icon.png")));
+
+// The directory reads the plugin folder's own README.
+write("README.md", `# Genesis
+
+Build and sell a business from one sentence with a team of AI agents in Claude Code. Type
+\`/genesis:start <your idea>\` and Atlas, the orchestrator, runs research, an independent critique, a
+go/no-go decision, then a landing page, pricing and outreach, narrating each step in the chat. Type
+\`/genesis:status\` to see where a venture stands.
+
+Install it from a Code chat in the Claude desktop app, or from \`claude\` in a terminal:
+
+\`\`\`
+/plugin install genesis --marketplace mhr202/genesis
+\`\`\`
+
+## What it runs
+
+- **A local MCP server** (\`server/actions.mjs\`, run with \`node\`) that provides the agents' actions and keeps a
+  hash-chained event log in \`.genesis/genesis.db\` in your project folder.
+- **Hooks** (\`hooks/*.mjs\`) that gate those actions: anything that leaves your computer (publishing a page,
+  sending email, taking a payment, spending money) waits for your approval in the chat; some actions are refused
+  outright; and business agents cannot write outside the venture's folder. The hooks do nothing in a project
+  until Genesis has been started there.
+- **Nine agents and two skills.**
+
+## What it sends or fetches
+
+- \`api.stripe.com\`, only with a Stripe test key you put in \`.env\`, to create test prices you approve.
+- \`api.netlify.com\`, only with a Netlify token you put in \`.env\`, to publish a landing page you approve.
+- The web pages that research findings cite, with a plain GET request, to check that the source exists and
+  says what was quoted. Turn this off with \`GENESIS_SOURCE_FETCH=off\`.
+- DNS lookups, to check whether a domain name is taken.
+
+Email goes only through the Gmail connector you connect in Claude, after your approval. Apart from these, the
+plugin's own code sends nothing; the research agent also uses Claude's own web search and fetch tools. The author
+runs no server and receives no data. See the
+[privacy page](https://github.com/mhr202/genesis/blob/main/docs/PRIVACY.md) and the full
+[README](https://github.com/mhr202/genesis#readme).
+
+## Licence
+
+MIT. Bundled packages and their licences are listed in THIRD_PARTY_LICENSES.txt.
+`);
 
 // 2. skills: /genesis:start and /genesis:status
 const skill = (src, name) => fs.readFileSync(path.join(ROOT, ".claude", "skills", src, "SKILL.md"), "utf8").replace(/^name: .*$/m, `name: ${name}`);

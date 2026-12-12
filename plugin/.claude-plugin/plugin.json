@@ -1,6 +1,6 @@
 {
   "name": "genesis",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Build and sell a business from one sentence with a team of AI agents that cannot go rogue: every action that leaves your machine waits for your approval, spending has a cap, and everything is kept in a tamper-evident log.",
   "author": {
     "name": "mhr202"
@@ -14,5 +14,15 @@
     "approvals",
     "audit-log",
     "human-in-the-loop"
-  ]
+  ],
+  "icon": ".claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/mhr202/genesis#readme",
+  "supportUrl": "https://github.com/mhr202/genesis/issues",
+  "privacyPolicyUrl": "https://github.com/mhr202/genesis/blob/main/docs/PRIVACY.md",
+  "network": {
+    "hosts": [
+      "api.stripe.com",
+      "api.netlify.com"
+    ]
+  }
 }

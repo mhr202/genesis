@@ -96,6 +96,8 @@ Live email goes through the Gmail connector you connect in Claude.
 - **Tokens and cost.** Runs use your Claude Code plan, and a full research stage uses a lot of tokens.
 - **Everything stays local** in `.genesis/` and `company/` in your project. Add both to that project's `.gitignore`
   if it's a git repository.
+- **What leaves your computer** is listed in [docs/PRIVACY.md](docs/PRIVACY.md): Stripe and Netlify only with your keys
+  and approval, plus a plain check of each web page a research finding cites.
 - **Nothing runs in the background.** A venture moves only while a chat is working on it.
 
 ## Development
