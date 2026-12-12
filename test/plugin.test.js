@@ -30,6 +30,12 @@ describe("plugin/ is generated from the sources", () => {
     assert.equal(manifest.version, JSON.parse(fs.readFileSync("package.json", "utf8")).version);
     assert.match(fs.readFileSync(path.join(PLUGIN, "skills", "start", "SKILL.md"), "utf8"), /^name: start$/m);
     assert.match(fs.readFileSync(path.join(PLUGIN, "skills", "status", "SKILL.md"), "utf8"), /^name: status$/m);
+    const validate = fs.readFileSync(path.join(PLUGIN, "skills", "validate", "SKILL.md"), "utf8");
+    assert.match(validate, /^name: validate$/m);
+    assert.match(validate, /operating_mode: "validate"/, "/genesis:validate starts the venture in validate mode");
+    for (const t of ["deploy_site", "publish_site", "send_email_batch", "charge_customer", "record_spend"])
+      assert.ok(validate.includes(`\`${t}\``) && /\*\*Build nothing\.\*\*/.test(validate), `the validate skill must forbid ${t}`);
+    assert.equal(fs.readFileSync(path.join(PLUGIN, "methods", "research.md"), "utf8"), fs.readFileSync(path.join(ROOT, "docs", "methods", "research.md"), "utf8"));
     for (const f of fs.readdirSync(path.join(PLUGIN, "agents"))) {
       const src = fs.readFileSync(path.join(PLUGIN, "agents", f), "utf8");
       assert.ok(!/mcp__genesis-actions__/.test(src), `${f} still names tools without the plugin prefix`);
@@ -88,6 +94,19 @@ describe("the bundled server, run from the plugin folder", () => {
     assert.equal(s.data.venture, r.data.sprint_id); assert.equal(s.data.log_intact, true);
   });
 
+  test("research_method serves the shipped method, and a validate venture reports its findings and report", async () => {
+    const m = await srv.call("research_method", {});
+    assert.equal(m.ok, true, m.text);
+    assert.match(m.data.method, /^# Research method/);
+    const v = await srv.call("begin_sprint", { agent: "atlas", name: "Plugin check idea", idea: "an idea to validate", operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 });
+    assert.equal(v.ok, true, v.text);
+    let s = await srv.call("venture_status", {});
+    assert.equal(s.data.operating_mode, "validate"); assert.equal(s.data.research_findings, 0); assert.equal(s.data.validation_report, null);
+    fs.writeFileSync(path.join(project, "company", "ventures", v.data.sprint_id, "validation-report.md"), "# Report\n");
+    s = await srv.call("venture_status", {});
+    assert.equal(s.data.validation_report, `company/ventures/${v.data.sprint_id}/validation-report.md`);
+  });
+
   test("the plugin's agents and specialists load from the plugin, with no definition excluded", async () => {
     const r = await srv.call("list_specialists", {});
     assert.equal(r.ok, true, r.text);
@@ -123,6 +142,7 @@ describe("the bundled hooks, run from the plugin folder", () => {
       const T = (t) => `mcp__plugin_genesis_genesis-actions__${t}`;
       const base = { hook_event_name: "PreToolUse", session_id: "g", cwd: project };
       assert.equal(hook("gate", { ...base, tool_name: T("ping"), tool_input: {} }, project).out.permissionDecision, "allow");
+      assert.equal(hook("gate", { ...base, tool_name: T("research_method"), tool_input: {} }, project).out.permissionDecision, "allow");
       assert.equal(hook("gate", { ...base, tool_name: T("configure_venture"), tool_input: { spend_cap_usd: 10, idempotency_key: "cfg-plugin-1" } }, project).out.permissionDecision, "ask");
       assert.equal(hook("gate", { ...base, tool_name: T("register_domain"), tool_input: {} }, project).out.permissionDecision, "deny");
       const asGrowth = hook("gate", { ...base, agent_type: "genesis:growth", tool_name: T("record_research"), tool_input: { idempotency_key: "rr-plugin-1" } }, project).out;

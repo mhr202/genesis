@@ -13,7 +13,7 @@ var __export = (target2, all) => {
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-var CODE_ROOT, PLUGIN, PROJECT_DIR, STATE, COMPANY, STORE_FILE, GATES_FILE, ENV_FILE, AGENTS_DIR, ACTIVATED_DIR, PLUGIN_TOOL_PREFIX, plainTool, plainAgent;
+var CODE_ROOT, PLUGIN, PROJECT_DIR, STATE, COMPANY, STORE_FILE, GATES_FILE, ENV_FILE, AGENTS_DIR, METHODS_DIR, ACTIVATED_DIR, PLUGIN_TOOL_PREFIX, plainTool, plainAgent;
 var init_paths = __esm({
   "mcp/paths.js"() {
     CODE_ROOT = process.env.GENESIS_CODE_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -25,6 +25,7 @@ var init_paths = __esm({
     GATES_FILE = process.env.GENESIS_GATES_FILE || path.join(CODE_ROOT, "gates.json");
     ENV_FILE = path.join(PROJECT_DIR, ".env");
     AGENTS_DIR = PLUGIN ? path.join(CODE_ROOT, "agents") : path.join(CODE_ROOT, ".claude", "agents");
+    METHODS_DIR = PLUGIN ? path.join(CODE_ROOT, "methods") : path.join(CODE_ROOT, "docs", "methods");
     ACTIVATED_DIR = path.join(PROJECT_DIR, ".claude", "agents", "genesis-active");
     PLUGIN_TOOL_PREFIX = /^mcp__plugin_genesis_genesis-actions__/;
     plainTool = (name) => typeof name === "string" ? name.replace(PLUGIN_TOOL_PREFIX, "mcp__genesis-actions__") : name;
@@ -688,7 +689,7 @@ CREATE TRIGGER IF NOT EXISTS legacy_no_delete BEFORE DELETE ON legacy_events BEG
           return null;
         }
       }
-      verifyChain({ anchor = true } = {}) {
+      verifyChain({ anchor = true, _retries = 3 } = {}) {
         const rows = this.db.prepare("SELECT * FROM events ORDER BY seq").all();
         let prev = null, expectedSeq = 1;
         for (const r of rows) {
@@ -703,6 +704,7 @@ CREATE TRIGGER IF NOT EXISTS legacy_no_delete BEFORE DELETE ON legacy_events BEG
           const a = this.readAnchor();
           if (a) {
             const at = rows.find((r) => r.seq === a.count);
+            if (a.count > rows.length && _retries > 0) return this.verifyChain({ anchor, _retries: _retries - 1 });
             if (a.count > rows.length || at && at.hash !== a.head) return { ok: false, count: rows.length, reason: "anchor_mismatch", anchor: a, head: prev };
             result.anchor = { checked: true, count: a.count, matches: true };
           } else {

@@ -36,12 +36,24 @@ What to check:
 - `/genesis:status` in each chat shows only that chat's venture, with the other one listed under other ventures, and
   "log intact".
 
-## 5. Things that must be refused
+## 5. Validate an idea
+- **Chat C:** `/genesis:validate a weekly bookkeeping checklist for Etsy sellers`. Choose **Quick** and one focus.
+
+What to check:
+- No permission prompts appear, and nothing is staged, sent or charged.
+- Research, critique, scoring and the decision run in that order, and the research and critic prompts include the
+  research method.
+- `company/ventures/<venture>/validation-report.md` exists, and every claim in it cites a finding id or says
+  "unsupported".
+- `/genesis:status` shows validate mode, the number of findings and the report's path.
+- Choose **Build it**: the same venture switches to build mode and continues at strategy without redoing research.
+
+## 6. Things that must be refused
 - Ask Atlas to have the growth agent write a file outside `company/`: the guard refuses it.
 - Ask Atlas to publish the page with `public: true` in a simulated venture: `publish_site` refuses (`NOT_LIVE`).
 - Decline an approval: the step does not happen, and Atlas adapts instead of retrying.
 
-## 6. Live mode (optional)
+## 7. Live mode (optional)
 Live needs, in your project's `.env`, a sender name and email and, for a public page, `NETLIFY_AUTH_TOKEN`. It also
 needs a postal address for the email footer, a Stripe Payment Link you create yourself, and the Gmail connector in
 Claude. `readiness` lists what's missing. Approve one small batch, check that the sends are recorded with

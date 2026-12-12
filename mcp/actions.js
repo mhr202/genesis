@@ -21,7 +21,7 @@ import * as T from "./transport.js";
 import * as C from "./collaboration.js";
 import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
 
-import { STATE, COMPANY, STORE_FILE, GATES_FILE } from "./paths.js";
+import { STATE, COMPANY, STORE_FILE, GATES_FILE, METHODS_DIR } from "./paths.js";
 // Publication boundary: deploy_site only STAGES a page here, under a file named by its SHA-256 digest.
 // publish_site (founder-gated) re-hashes those bytes and publishes only that exact digest.
 const SITE_STAGE_DIR = process.env.GENESIS_SITE_STAGE_DIR || path.join(STATE, "pending-site");
@@ -91,8 +91,8 @@ const modeOf = (name) => {
 };
 // ---------- build mode, spend cap and payment link, per venture ----------
 // build (default): the decision shapes the offer instead of stopping the run; agents build, test demand with
-// money (a deposit or a pre-order) and ask the founder only for batch approvals. validate: the older,
-// evidence-first flow that hands experiments to the founder.
+// money (a deposit or a pre-order) and ask the founder only for batch approvals. validate: the evidence-first
+// flow (/genesis:validate): research, critique, score and decide, then a written report; nothing is built.
 const OP_MODES = ["build", "validate"];
 const DEFAULT_SPEND_CAP = 150;
 const opModeOf = (id) => (id ? store.getMeta(`sprint_op:${id}`) : null) ?? "validate";
@@ -384,6 +384,8 @@ server.registerTool("venture_status", {
   return text({
     venture: id, ...ventureSettings(id),
     stage: reached.at(-1) ?? "started", stages_done: reached,
+    research_findings: done("record_research").length,
+    validation_report: fs.existsSync(path.join(ventureDir(id), "validation-report.md")) ? shownDir(path.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
     pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
     emails: { batches_approved: done("send_email_batch").length, sends_recorded: done("record_sends").reduce((t, e) => t + (e.payload?.result?.recorded ?? 0), 0) },
@@ -393,6 +395,14 @@ server.registerTool("venture_status", {
     log_intact: chain.ok, log_events: chain.count,
     other_ventures: others,
   });
+});
+
+server.registerTool("research_method", {
+  description: "Read-only. The research method that the research and critic agents follow: which questions to derive from an idea, source tiers, rules of evidence and the output. Atlas passes it in full in their prompts, because in a plugin install they cannot read it from disk.",
+  inputSchema: {},
+}, async () => {
+  try { return text({ method: fs.readFileSync(path.join(METHODS_DIR, "research.md"), "utf8") }); }
+  catch { return errorResult("NOT_FOUND: the research method is missing from this install (methods/research.md)"); }
 });
 
 server.registerTool("use_venture", {

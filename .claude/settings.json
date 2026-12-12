@@ -15,6 +15,7 @@
       "mcp__genesis-actions__begin_sprint",
       "mcp__genesis-actions__use_venture",
       "mcp__genesis-actions__list_ventures",
+      "mcp__genesis-actions__research_method",
       "mcp__genesis-actions__readiness",
       "mcp__genesis-actions__grounding_check",
       "mcp__genesis-actions__record_research",

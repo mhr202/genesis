@@ -17,6 +17,7 @@
   "begin_sprint": "auto",
   "use_venture": "auto",
   "list_ventures": "auto",
+  "research_method": "auto",
   "readiness": "auto",
   "send_email_batch": "gated",
   "record_payment": "gated",

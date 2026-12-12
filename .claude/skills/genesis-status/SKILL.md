@@ -12,6 +12,7 @@ Then answer in this shape, plain and short:
 
 **<venture name or id>**, <run mode>, stage: <stage>
 - **Decision:** <outcome>, or "not decided yet"
+- **Research:** <n> findings; for a venture in validate mode, the validation report's path, or "report not written yet"
 - **Page:** published on this machine at <path> / on the internet at <url> / staged, not published / none yet
 - **Emails:** <n> batches approved, <n> sends recorded
 - **Money:** $<spent> of $<cap> spent, $<revenue> revenue

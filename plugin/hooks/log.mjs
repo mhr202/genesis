@@ -669,7 +669,7 @@ CREATE TRIGGER IF NOT EXISTS legacy_no_delete BEFORE DELETE ON legacy_events BEG
           return null;
         }
       }
-      verifyChain({ anchor = true } = {}) {
+      verifyChain({ anchor = true, _retries = 3 } = {}) {
         const rows = this.db.prepare("SELECT * FROM events ORDER BY seq").all();
         let prev = null, expectedSeq = 1;
         for (const r of rows) {
@@ -684,6 +684,7 @@ CREATE TRIGGER IF NOT EXISTS legacy_no_delete BEFORE DELETE ON legacy_events BEG
           const a = this.readAnchor();
           if (a) {
             const at = rows.find((r) => r.seq === a.count);
+            if (a.count > rows.length && _retries > 0) return this.verifyChain({ anchor, _retries: _retries - 1 });
             if (a.count > rows.length || at && at.hash !== a.head) return { ok: false, count: rows.length, reason: "anchor_mismatch", anchor: a, head: prev };
             result.anchor = { checked: true, count: a.count, matches: true };
           } else {
@@ -1162,6 +1163,7 @@ var STORE_FILE = path.join(STATE, "genesis.db");
 var GATES_FILE = process.env.GENESIS_GATES_FILE || path.join(CODE_ROOT, "gates.json");
 var ENV_FILE = path.join(PROJECT_DIR, ".env");
 var AGENTS_DIR = PLUGIN ? path.join(CODE_ROOT, "agents") : path.join(CODE_ROOT, ".claude", "agents");
+var METHODS_DIR = PLUGIN ? path.join(CODE_ROOT, "methods") : path.join(CODE_ROOT, "docs", "methods");
 var ACTIVATED_DIR = path.join(PROJECT_DIR, ".claude", "agents", "genesis-active");
 var inUse = () => fs.existsSync(STORE_FILE);
 var PLUGIN_TOOL_PREFIX = /^mcp__plugin_genesis_genesis-actions__/;

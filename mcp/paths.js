@@ -24,6 +24,8 @@ export const ENV_FILE = path.join(PROJECT_DIR, ".env");
 // Role agents: the plugin's agents/ folder, or .claude/agents/ in the repository. Activated specialists must be
 // spawnable by Claude Code in this project, so they always go in the project's own .claude/agents/genesis-active/.
 export const AGENTS_DIR = PLUGIN ? path.join(CODE_ROOT, "agents") : path.join(CODE_ROOT, ".claude", "agents");
+// The written methods agents follow (docs/methods in the repository, methods/ in the plugin).
+export const METHODS_DIR = PLUGIN ? path.join(CODE_ROOT, "methods") : path.join(CODE_ROOT, "docs", "methods");
 export const ACTIVATED_DIR = path.join(PROJECT_DIR, ".claude", "agents", "genesis-active");
 
 // Genesis has been used in this project once the store exists. Hooks that fire on every session (subagent starts,

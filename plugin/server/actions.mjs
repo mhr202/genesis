@@ -7267,6 +7267,7 @@ var STORE_FILE = path.join(STATE, "genesis.db");
 var GATES_FILE = process.env.GENESIS_GATES_FILE || path.join(CODE_ROOT, "gates.json");
 var ENV_FILE = path.join(PROJECT_DIR, ".env");
 var AGENTS_DIR = PLUGIN ? path.join(CODE_ROOT, "agents") : path.join(CODE_ROOT, ".claude", "agents");
+var METHODS_DIR = PLUGIN ? path.join(CODE_ROOT, "methods") : path.join(CODE_ROOT, "docs", "methods");
 var ACTIVATED_DIR = path.join(PROJECT_DIR, ".claude", "agents", "genesis-active");
 var PLUGIN_TOOL_PREFIX = /^mcp__plugin_genesis_genesis-actions__/;
 var plainTool = (name) => typeof name === "string" ? name.replace(PLUGIN_TOOL_PREFIX, "mcp__genesis-actions__") : name;
@@ -22547,7 +22548,7 @@ var Store = class {
       return null;
     }
   }
-  verifyChain({ anchor = true } = {}) {
+  verifyChain({ anchor = true, _retries = 3 } = {}) {
     const rows = this.db.prepare("SELECT * FROM events ORDER BY seq").all();
     let prev = null, expectedSeq = 1;
     for (const r of rows) {
@@ -22562,6 +22563,7 @@ var Store = class {
       const a = this.readAnchor();
       if (a) {
         const at = rows.find((r) => r.seq === a.count);
+        if (a.count > rows.length && _retries > 0) return this.verifyChain({ anchor, _retries: _retries - 1 });
         if (a.count > rows.length || at && at.hash !== a.head) return { ok: false, count: rows.length, reason: "anchor_mismatch", anchor: a, head: prev };
         result.anchor = { checked: true, count: a.count, matches: true };
       } else {
@@ -27260,6 +27262,8 @@ server.registerTool("venture_status", {
     ...ventureSettings(id),
     stage: reached.at(-1) ?? "started",
     stages_done: reached,
+    research_findings: done("record_research").length,
+    validation_report: fs10.existsSync(path7.join(ventureDir(id), "validation-report.md")) ? shownDir(path7.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
     pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
     emails: { batches_approved: done("send_email_batch").length, sends_recorded: done("record_sends").reduce((t, e) => t + (e.payload?.result?.recorded ?? 0), 0) },
@@ -27270,6 +27274,16 @@ server.registerTool("venture_status", {
     log_events: chain.count,
     other_ventures: others
   });
+});
+server.registerTool("research_method", {
+  description: "Read-only. The research method that the research and critic agents follow: which questions to derive from an idea, source tiers, rules of evidence and the output. Atlas passes it in full in their prompts, because in a plugin install they cannot read it from disk.",
+  inputSchema: {}
+}, async () => {
+  try {
+    return text({ method: fs10.readFileSync(path7.join(METHODS_DIR, "research.md"), "utf8") });
+  } catch {
+    return errorResult("NOT_FOUND: the research method is missing from this install (methods/research.md)");
+  }
 });
 server.registerTool("use_venture", {
   description: "Bind THIS chat to an existing venture by its sprint id (see list_ventures), to continue it in a new chat.",

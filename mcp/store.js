@@ -456,7 +456,7 @@ export class Store {
   }
   readAnchor() { try { return JSON.parse(fs.readFileSync(this.anchorPath, "utf8")); } catch { return null; } }
 
-  verifyChain({ anchor = true } = {}) {
+  verifyChain({ anchor = true, _retries = 3 } = {}) {
     const rows = this.db.prepare("SELECT * FROM events ORDER BY seq").all();
     let prev = null, expectedSeq = 1;
     for (const r of rows) {
@@ -470,6 +470,9 @@ export class Store {
       const a = this.readAnchor();
       if (a) {
         const at = rows.find((r) => r.seq === a.count);
+        // Another process (a hook, a second chat) can append an event and move the anchor between the SELECT above
+        // and this read. An anchor that is ahead of the rows we read is then a race, not tampering: read again.
+        if (a.count > rows.length && _retries > 0) return this.verifyChain({ anchor, _retries: _retries - 1 });
         if (a.count > rows.length || (at && at.hash !== a.head)) return { ok: false, count: rows.length, reason: "anchor_mismatch", anchor: a, head: prev };
         result.anchor = { checked: true, count: a.count, matches: true };
       } else {

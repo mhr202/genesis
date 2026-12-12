@@ -61,7 +61,9 @@ write("README.md", `# Genesis
 Build and sell a business from one sentence with a team of AI agents in Claude Code. Type
 \`/genesis:start <your idea>\` and Atlas, the orchestrator, runs research, an independent critique, a
 go/no-go decision, then a landing page, pricing and outreach, narrating each step in the chat. Type
-\`/genesis:status\` to see where a venture stands.
+\`/genesis:status\` to see where a venture stands. To find out whether an idea is worth building without building
+anything, type \`/genesis:validate <your idea>\`: research with sources, an independent critique, a 13-criteria score
+and a go/no-go decision, written up as a report.
 
 Install it from a Code chat in the Claude desktop app, or from \`claude\` in a terminal:
 
@@ -77,7 +79,7 @@ Install it from a Code chat in the Claude desktop app, or from \`claude\` in a t
   sending email, taking a payment, spending money) waits for your approval in the chat; some actions are refused
   outright; and business agents cannot write outside the venture's folder. The hooks do nothing in a project
   until Genesis has been started there.
-- **Nine agents and two skills.**
+- **Nine agents and three skills** (start, validate and status), and the research method the agents follow.
 
 ## What it sends or fetches
 
@@ -102,6 +104,9 @@ MIT. Bundled packages and their licences are listed in THIRD_PARTY_LICENSES.txt.
 const skill = (src, name) => fs.readFileSync(path.join(ROOT, ".claude", "skills", src, "SKILL.md"), "utf8").replace(/^name: .*$/m, `name: ${name}`);
 write("skills/start/SKILL.md", skill("genesis", "start"));
 write("skills/status/SKILL.md", skill("genesis-status", "status"));
+write("skills/validate/SKILL.md", skill("genesis-validate", "validate"));
+// The research method: agents cannot read the plugin folder, so Atlas reads it with research_method and passes it on.
+write("methods/research.md", fs.readFileSync(path.join(ROOT, "docs", "methods", "research.md")));
 
 // 3. agents: the role definitions only (genesis-active/ holds a project's activated specialists, never shipped)
 for (const f of fs.readdirSync(path.join(ROOT, ".claude", "agents")).filter((f) => f.endsWith(".md")).sort())

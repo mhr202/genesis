@@ -12,10 +12,14 @@ Atlas, the orchestrator, hands the work to nine role agents. They research the i
 decide how to shape it. Then they build the offer: a sample of the product, a landing page with a price and a pay
 button, and a batch of reviewed outreach emails. Success is measured by someone actually paying.
 
+Only want to know whether an idea is any good? `/genesis:validate <idea>` researches it with sources, has a critic
+challenge the research, scores it on 13 criteria and gives a go/no-go verdict in a written report. Nothing is built,
+sent or charged.
+
 Everything that leaves your machine waits for your approval in the chat. Every approval and action lands in a
 tamper-evident log in your project folder.
 
-> Genesis is early (v0.2). It passes its tests, but few people have used it yet. Start in **simulated** mode, read
+> Genesis is early (v0.3). It passes its tests, but few people have used it yet. Start in **simulated** mode, read
 > [docs/SAFETY.md](docs/SAFETY.md), and please report what breaks.
 
 ## Install
@@ -52,6 +56,7 @@ To update later: `claude plugin marketplace update genesis`. To remove: `claude 
 | Command | What it does |
 |---|---|
 | `/genesis:start <idea>` | Starts a venture from one sentence and runs it to a first sale |
+| `/genesis:validate <idea>` | Researches an idea and decides whether it's worth building, without building anything: findings with sources, an independent critique, a 13-criteria score, a verdict, and a report in the venture's folder. Choose **quick** (about 10 to 15 findings) or **deep** (25 to 40, every question checked against two independent sources). Afterwards you can build it, dig deeper on one question, or compare it with other ideas you've validated |
 | `/genesis:status` | Shows where the venture stands: stage, decision, page, emails, spend, revenue, approvals waiting, log health |
 
 At the start, Genesis asks for a **run mode** and a **spending cap**:

@@ -553,3 +553,21 @@ describe("the whole log is read by paging, not by a cap large enough to look saf
     assert.deepEqual(store.actionOutcomes({ limit: 1 })[0], all[0], "and it is still the oldest row that survives");
   });
 });
+
+describe("verifyChain and concurrent writers", () => {
+  test("an event appended by another process between reading the rows and the anchor is not reported as tampering", () => {
+    const t = tmpDb(), store = openStore(t.db), other = openStore(t.db);
+    try {
+      store.append({ kind: "feed", payload: { text: "one" } });
+      store.append({ kind: "feed", payload: { text: "two" } });
+      // Simulate the race: the second writer appends (and moves the anchor) right after the rows were read.
+      const read = store.readAnchor.bind(store);
+      let raced = false;
+      store.readAnchor = () => { if (!raced) { raced = true; other.append({ kind: "feed", payload: { text: "three" } }); } return read(); };
+      const v = store.verifyChain();
+      assert.equal(raced, true);
+      assert.equal(v.ok, true, JSON.stringify(v));
+      assert.equal(v.count, 3);
+    } finally { other.close(); store.close(); t.cleanup(); }
+  });
+});

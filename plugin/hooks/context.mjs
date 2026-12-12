@@ -13,6 +13,7 @@ var STORE_FILE = path.join(STATE, "genesis.db");
 var GATES_FILE = process.env.GENESIS_GATES_FILE || path.join(CODE_ROOT, "gates.json");
 var ENV_FILE = path.join(PROJECT_DIR, ".env");
 var AGENTS_DIR = PLUGIN ? path.join(CODE_ROOT, "agents") : path.join(CODE_ROOT, ".claude", "agents");
+var METHODS_DIR = PLUGIN ? path.join(CODE_ROOT, "methods") : path.join(CODE_ROOT, "docs", "methods");
 var ACTIVATED_DIR = path.join(PROJECT_DIR, ".claude", "agents", "genesis-active");
 var inUse = () => fs.existsSync(STORE_FILE);
 
