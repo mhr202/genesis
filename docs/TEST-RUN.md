@@ -11,11 +11,11 @@ npm run build
 `npm test` should report 0 failures. `npm run build` regenerates `plugin/`; `git status` should show no change to it.
 
 ## 2. Install the plugin from this checkout
-In Claude Code:
+In a Claude Code chat:
 ```
-/plugin marketplace add /path/to/this/checkout
-/plugin install genesis@genesis
+/plugin install genesis --marketplace /path/to/this/checkout
 ```
+To test the published version instead: `/plugin install genesis --marketplace mhr202/genesis`.
 `claude plugin details genesis@genesis` should list 2 skills, 9 agents, 8 hooks and 1 MCP server.
 
 ## 3. An empty project

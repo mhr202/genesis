@@ -20,25 +20,32 @@ tamper-evident log in your project folder.
 
 ## Install
 
-You need **Claude Code** (the `claude` CLI, or the Claude desktop app's Code tab) and **Node.js 22.5 or newer**.
+You need **Claude Code** 2.1.275 or newer (the `claude` CLI, or the Claude desktop app's Code tab) and **Node.js 22.5
+or newer**.
 
-In Claude Code, run:
+In a Claude Code chat, run this one command:
 
 ```
-/plugin marketplace add mhr202/genesis
-/plugin install genesis@genesis
+/plugin install genesis --marketplace mhr202/genesis
 ```
 
 Or, from a terminal:
 
 ```bash
-claude plugin marketplace add mhr202/genesis
-```
-```bash
-claude plugin install genesis@genesis
+claude plugin install genesis --marketplace mhr202/genesis
 ```
 
-Then open a new chat, in the folder you want the venture's files to live in.
+Then open a **new** chat, in the folder you want the venture's files to live in, and type `/genesis:start`.
+
+> **In the Claude desktop app,** use the command above in a Code chat. The app's **Customize › Plugins** page adds
+> marketplaces through the Claude GitHub App rather than directly from GitHub, and it can answer "marketplace not
+> found" for this public repository. Genesis also needs its hooks and its local action server, which run in Claude Code.
+>
+> **If the command isn't available,** update Claude Code (`claude update`), or paste this into a Code chat and approve
+> the command it runs: *Run `"$CLAUDE_CODE_EXECPATH" plugin install genesis --marketplace mhr202/genesis` and show me
+> the output.*
+
+To update later: `claude plugin marketplace update genesis`. To remove: `claude plugin uninstall genesis@genesis`.
 
 ## Use
 
