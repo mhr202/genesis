@@ -1,0 +1,14 @@
+{
+  "about": "The judgment test set (ADR-020). Backtests are ideas validated as of a past date, for products known to have succeeded; discovery ideas came from /genesis:discover. Rescored on their recorded findings, every backtest must score above every discovery idea. The findings live in the maintainer's local store; a scrubbed public export is planned.",
+  "ventures": [
+    { "label": "Testimonial wall (as of 2021)", "kind": "backtest", "sprint_id": "sprint-2026-12-12-testimonial-wall-backtest-2021" },
+    { "label": "Privacy-first analytics (as of 2019)", "kind": "backtest", "sprint_id": "sprint-2026-12-12-privacy-analytics-2019-backtest" },
+    { "label": "Multi-show podcast hosting (as of 2018)", "kind": "backtest", "sprint_id": "sprint-2026-12-12-multishow-podcast-hosting-2018" },
+    { "label": "Jira Project Mover", "kind": "discovery", "sprint_id": "sprint-2026-12-11-jira-project-mover" },
+    { "label": "RelayFix", "kind": "discovery", "sprint_id": "sprint-2026-12-11-relayfix" },
+    { "label": "TitleII Ready", "kind": "discovery", "sprint_id": "sprint-2026-12-11-titleii-ready" },
+    { "label": "Shopify B2B price lists", "kind": "discovery", "sprint_id": "sprint-2026-12-12-shopify-b2b-price-lists" },
+    { "label": "Zapier audit to n8n quote", "kind": "discovery", "sprint_id": "sprint-2026-12-12-zapier-audit-to-n8n-quote" },
+    { "label": "n8n Cloud agent traces by client", "kind": "discovery", "sprint_id": "sprint-2026-12-12-n8n-cloud-agent-traces-by-client" }
+  ]
+}

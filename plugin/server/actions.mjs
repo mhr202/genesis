@@ -27407,6 +27407,168 @@ function measuredSection(rows, { allowance_usd = null } = {}) {
   return out.join("\n");
 }
 
+// mcp/scoring.js
+var CRITERIA = [
+  "customer_pain",
+  "demand_evidence",
+  "entrenched_incumbents",
+  "paying_market_proof",
+  "differentiation",
+  "willingness_to_pay",
+  "customer_acquisition_feasibility",
+  "distribution_channels",
+  "unit_economics",
+  "technical_feasibility",
+  "operational_complexity",
+  "regulatory_legal_risks",
+  "time_to_validation",
+  "defensibility"
+];
+var CRITERIA_V1 = [
+  "customer_pain",
+  "demand_evidence",
+  "competitive_landscape",
+  "differentiation",
+  "willingness_to_pay",
+  "customer_acquisition_feasibility",
+  "distribution_channels",
+  "unit_economics",
+  "technical_feasibility",
+  "operational_complexity",
+  "regulatory_legal_risks",
+  "time_to_validation",
+  "defensibility"
+];
+var MIN_KNOWN = 7;
+var REQUIRED_GROUPS = [
+  { label: "demand_evidence", any: ["demand_evidence"] },
+  { label: "willingness_to_pay or paying_market_proof", any: ["willingness_to_pay", "paying_market_proof"] },
+  { label: "customer_acquisition_feasibility or distribution_channels", any: ["customer_acquisition_feasibility", "distribution_channels"] }
+];
+var ABSENCE_IS_BAD = ["customer_pain", "demand_evidence", "willingness_to_pay", "paying_market_proof", "customer_acquisition_feasibility", "distribution_channels"];
+var SEARCHED_NONE_MAX = 1;
+var WTP_BASIS = {
+  direct: 5,
+  // this offer: a pre-sale, deposit, signed commitment or paid pilot
+  same_offer: 4,
+  // the same offer bought by the same kind of buyer at a comparable price, from someone else
+  substitute: 3,
+  // comparable buyers paying comparable prices for close substitutes
+  searched_none: 1
+  // searched for payment evidence and found none
+};
+var THRESHOLDS = { proceed: 60, validate: 45, pivot: 30, proceed_wtp: 4, proceed_reach: 4 };
+var SCORE_NOTE = "This score rates the idea on the evidence found. It does not predict the outcome, which also depends on the founder's reach and execution.";
+var SCORE_NOTE_SHORT = "Rates the evidence, not the outcome";
+var isKnown = (c) => !!c && typeof c === "object" && c.known !== false;
+function checkCriteria(criteria, { refKind = () => "evidence", names = CRITERIA } = {}) {
+  const errors = [];
+  if (!criteria || typeof criteria !== "object") return { errors: [`criteria object required with all ${names.length} criteria`] };
+  for (const name of Object.keys(criteria)) if (!names.includes(name)) errors.push(`criteria.${name} is not a criterion (the ${names.length} are: ${names.join(", ")})`);
+  for (const name of names) {
+    const c = criteria[name];
+    if (!c || typeof c !== "object") {
+      errors.push(`criteria.${name} required: a score with evidence_refs, or {known: false, missing}`);
+      continue;
+    }
+    if (!isKnown(c)) {
+      if (typeof c.missing !== "string" || c.missing.trim().length < 10) errors.push(`criteria.${name} is not known: say in missing (10+ characters) what research would settle it`);
+      continue;
+    }
+    if (typeof c.score !== "number" || !Number.isInteger(c.score) || c.score < 0 || c.score > 5) {
+      errors.push(`criteria.${name}.score must be an integer 0-5`);
+      continue;
+    }
+    const refs2 = Array.isArray(c.evidence_refs) ? c.evidence_refs.filter((r) => typeof r === "string" && r.trim()) : [];
+    if (refs2.length === 0) {
+      errors.push(`criteria.${name} has a score but cites no finding. Cite the findings it rests on, or record it as {known: false, missing} (only a question that was never researched is not known)`);
+      continue;
+    }
+    const kinds = refs2.map((r) => refKind(r));
+    const bad = refs2.filter((_, i) => !kinds[i]);
+    if (bad.length) {
+      errors.push(`criteria.${name} cites ids that are not findings, comparables or lookups of this venture: ${bad.join(", ")}`);
+      continue;
+    }
+    const onlySearchedNone = kinds.every((k) => k === "searched_none");
+    if (onlySearchedNone && ABSENCE_IS_BAD.includes(name) && c.score > SEARCHED_NONE_MAX)
+      errors.push(`criteria.${name} rests only on findings where the search found nothing (${refs2.join(", ")}). That is known and bad: score it 0 or ${SEARCHED_NONE_MAX}`);
+    if (name === "willingness_to_pay") {
+      if (!Object.keys(WTP_BASIS).includes(c.basis)) errors.push(`criteria.willingness_to_pay needs basis: ${Object.entries(WTP_BASIS).map(([b, m]) => `${b} (max ${m})`).join(", ")}`);
+      else {
+        const cap = onlySearchedNone ? Math.min(WTP_BASIS[c.basis], WTP_BASIS.searched_none) : WTP_BASIS[c.basis];
+        if (c.score > cap) errors.push(`criteria.willingness_to_pay scores ${c.score} on basis ${c.basis}, whose maximum is ${cap}. 5 needs direct evidence (a pre-sale or signed commitment); substitutes score at most 3`);
+        if (c.basis === "searched_none" && !onlySearchedNone) errors.push("criteria.willingness_to_pay basis searched_none must cite only findings where the search found nothing");
+      }
+    } else if (c.basis !== void 0) errors.push(`criteria.${name}.basis applies to willingness_to_pay only`);
+  }
+  const refsOf = (n6) => criteria[n6] && criteria[n6].known !== false && Array.isArray(criteria[n6].evidence_refs) ? criteria[n6].evidence_refs : [];
+  const shared = refsOf("willingness_to_pay").filter((r) => refsOf("paying_market_proof").includes(r));
+  if (shared.length) errors.push(`willingness_to_pay and paying_market_proof cite the same findings (${shared.join(", ")}). Each finding counts once for payment: cite it under the one it shows (this buyer paying this price, or the market having paying customers at all)`);
+  return { errors };
+}
+function scoreView(criteria, names = CRITERIA) {
+  const known2 = names.filter((n6) => isKnown(criteria?.[n6]) && Number.isInteger(criteria[n6].score));
+  const not_known = names.filter((n6) => !known2.includes(n6)).map((n6) => ({ criterion: n6, missing: String(criteria?.[n6]?.missing ?? "") }));
+  const points = known2.reduce((s, n6) => s + criteria[n6].score, 0);
+  const max_points = known2.length * 5;
+  const missing_requirements = [];
+  if (known2.length < MIN_KNOWN) missing_requirements.push(`only ${known2.length} of ${names.length} criteria have evidence (at least ${MIN_KNOWN} are needed)`);
+  for (const g of REQUIRED_GROUPS) if (!g.any.some((n6) => known2.includes(n6))) missing_requirements.push(`no evidence on ${g.label}`);
+  const scorable = missing_requirements.length === 0;
+  const score = scorable && max_points > 0 ? Math.round(100 * points / max_points) : null;
+  const line = scorable ? `${score} out of 100, based on ${known2.length} of ${names.length} criteria` : `Not enough evidence to score: ${missing_requirements.join("; ")}.`;
+  return { scoring_version: 2, score, scorable, known_count: known2.length, total: names.length, points, max_points, known: known2, not_known, missing_requirements, line, note: SCORE_NOTE };
+}
+var known = (criteria, n6) => isKnown(criteria?.[n6]) && Number.isInteger(criteria[n6].score) ? criteria[n6].score : null;
+function bandOf(criteria, view, anyFatal) {
+  const T2 = THRESHOLDS;
+  const wtp = known(criteria, "willingness_to_pay");
+  const reachScores = ["customer_acquisition_feasibility", "distribution_channels"].map((n6) => known(criteria, n6)).filter((x) => x !== null);
+  const reach = reachScores.length ? Math.max(...reachScores) : null;
+  const proceed_blockers = [];
+  if (anyFatal) proceed_blockers.push("a fatal risk is flagged");
+  if (!view.scorable) proceed_blockers.push("there is not enough evidence to score");
+  else if (view.score < T2.proceed) proceed_blockers.push(`the score is ${view.score}, below ${T2.proceed}`);
+  if (wtp === null) proceed_blockers.push("willingness_to_pay is not known");
+  else if (wtp < T2.proceed_wtp) proceed_blockers.push(`willingness_to_pay is ${wtp}, below ${T2.proceed_wtp}`);
+  if (reach === null) proceed_blockers.push("neither customer_acquisition_feasibility nor distribution_channels is known");
+  else if (reach < T2.proceed_reach) proceed_blockers.push(`the better of customer_acquisition_feasibility and distribution_channels is ${reach}, below ${T2.proceed_reach}`);
+  const proceed_ok = proceed_blockers.length === 0;
+  let band;
+  if (anyFatal) band = "REJECT";
+  else if (!view.scorable) band = "NOT ENOUGH EVIDENCE";
+  else if (view.score < T2.pivot) band = "REJECT";
+  else if (proceed_ok) band = "PROCEED";
+  else if (view.score < T2.validate) band = "PIVOT";
+  else band = "VALIDATE CHEAPLY";
+  const core = ["customer_pain", "willingness_to_pay"].filter((n6) => {
+    const s = known(criteria, n6);
+    return s !== null && s <= 1;
+  });
+  if (core.length && (band === "PROCEED" || band === "VALIDATE CHEAPLY")) band = "PIVOT";
+  return { band, proceed_ok, proceed_blockers, core_weak: core };
+}
+function evaluate(ev, opts = {}) {
+  const errors = [], warnings = [];
+  const { errors: cErr } = checkCriteria(ev?.criteria, opts);
+  errors.push(...cErr);
+  const view = scoreView(ev?.criteria ?? {});
+  const anyFatal = !!ev?.fatal_risks && Object.values(ev.fatal_risks).some((x) => x === true);
+  const b = bandOf(ev?.criteria ?? {}, view, anyFatal);
+  if (ev?.recommendation === "PROCEED" && !b.proceed_ok) errors.push(`PROCEED is not allowed: ${b.proceed_blockers.join("; ")}. PROCEED needs a score of ${THRESHOLDS.proceed} or more, willingness_to_pay of ${THRESHOLDS.proceed_wtp} or more and a reach criterion of ${THRESHOLDS.proceed_reach} or more, all from evidence`);
+  else if (ev?.recommendation && b.band !== "NOT ENOUGH EVIDENCE" && ev.recommendation !== b.band) warnings.push(`the thresholds put this in ${b.band}, but the recommendation is ${ev.recommendation}: the rationale should say why`);
+  return { errors, warnings, view, ...b };
+}
+function viewOfEvaluation(e) {
+  const echo = e?.payload?.request_echo ?? {}, res = e?.payload?.result ?? {};
+  if ((echo.scoring_version ?? res.scoring_version) === 2) {
+    return { scoring_version: 2, score: echo.score ?? null, scorable: !!echo.scorable, known_count: echo.known_count, total: echo.total, line: echo.score_line, note: SCORE_NOTE, band: echo.band, not_known: echo.not_known ?? [], missing_requirements: echo.missing_requirements ?? [] };
+  }
+  const s = res.aggregate_score ?? echo.aggregate_score ?? null;
+  return { scoring_version: 1, score: s, scorable: s !== null, known_count: null, total: CRITERIA_V1.length, line: s === null ? "Not scored" : `${s} out of 100 (old scale: all 13 criteria counted, unknowns scored 1 to 2)`, note: SCORE_NOTE, band: null, not_known: [], missing_requirements: [] };
+}
+
 // mcp/verdict-card.js
 var REPO = "github.com/mhr202/genesis";
 var W = 1200;
@@ -27475,6 +27637,7 @@ function collectCardData({ events, today: today2, candidate = null, profile = nu
   const start = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload ?? {};
   const decision = ok2("record_decision").at(-1), evaluation = ok2("record_evaluation").at(-1), sub = ok2("record_substitution").at(-1);
   const findings = ok2("record_research");
+  const scoreView2 = evaluation ? viewOfEvaluation(evaluation) : null;
   const sourced = findings.filter((e) => (e.evidence ?? []).some((x) => x.type === "source" || x.type === "measured")).length;
   const unsupported = findings.filter((e) => ["unsupported", "unknown"].includes(e.payload?.request_echo?.status)).length;
   const lines = [];
@@ -27491,7 +27654,9 @@ function collectCardData({ events, today: today2, candidate = null, profile = nu
   return {
     idea: String(start.idea ?? start.name ?? "Untitled idea").replace(/\s*\(from \S+ c\d+\)\s*$/, ""),
     verdict: decision ? decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null : null,
-    score: evaluation ? evaluation.payload?.result?.aggregate_score ?? evaluation.payload?.request_echo?.aggregate_score ?? null : null,
+    score: scoreView2?.score ?? null,
+    // How much the score rests on (ADR-020): "8 of 14 criteria", "not enough evidence", or the old scale.
+    coverage: !scoreView2 ? null : scoreView2.scoring_version !== 2 ? "old scale" : scoreView2.scorable ? `based on ${scoreView2.known_count} of ${scoreView2.total} criteria` : `not enough evidence (${scoreView2.known_count ?? 0} of ${scoreView2.total})`,
     // The card carries the day the verdict was reached (local time), not the day it was drawn.
     findings: findings.length,
     sourced,
@@ -27559,8 +27724,10 @@ function renderVerdictCard(d) {
   svg.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${T.track}" stroke-width="${sw}"/>`);
   if (score !== null && score > 0) svg.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="url(#arc)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`);
   svg.push(`<text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="${score === null ? 72 : 80}" font-weight="900" fill="${T.ink}">${score === null ? "\u2013" : score}</text>`);
-  svg.push(`<text x="${cx}" y="${cy + 54}" text-anchor="middle" font-size="18" font-weight="700" fill="${T.muted}">${score === null ? "NOT SCORED" : "/ 100"}</text>`);
-  svg.push(`<text x="${cx}" y="${cy + r + 52}" text-anchor="middle" font-size="16" font-weight="700" letter-spacing="3" fill="${T.muted}">OPPORTUNITY SCORE</text>`);
+  svg.push(`<text x="${cx}" y="${cy + 54}" text-anchor="middle" font-size="18" font-weight="700" fill="${T.muted}">${score === null ? d.coverage?.startsWith("not enough") ? "NO SCORE" : "NOT SCORED" : "/ 100"}</text>`);
+  const under = d.coverage ? d.coverage.toUpperCase() : "OPPORTUNITY SCORE";
+  svg.push(`<text x="${cx}" y="${cy + r + 46}" text-anchor="middle" font-size="${textWidth(under, 15) + 2 * under.length > 300 ? 13 : 15}" font-weight="700" letter-spacing="2" fill="${T.muted}">${esc2(under)}</text>`);
+  if (d.coverage) svg.push(`<text x="${cx}" y="${cy + r + 70}" text-anchor="middle" font-size="14" font-weight="500" fill="${T.muted}">${esc2(SCORE_NOTE_SHORT)}</text>`);
   svg.push(`<rect x="${X}" y="${H - 66}" width="${W - 2 * X}" height="1.5" fill="url(#rule)"/>`);
   svg.push(`<text x="${X}" y="${H - 30}" font-size="16" font-weight="600" fill="${T.muted}">${esc2(prettyDate(d.date))}</text>`);
   svg.push(`<text x="${W - X}" y="${H - 30}" text-anchor="end" font-size="15" font-weight="600" fill="${T.muted}">Validated with Genesis \xB7 ${esc2(REPO)}</text>`);
@@ -27839,67 +28006,35 @@ function summarizeFlags(flags) {
   for (const f of flags) counts[f.kind] = (counts[f.kind] ?? 0) + 1;
   return counts;
 }
-var CRITERIA = [
-  "customer_pain",
-  "demand_evidence",
-  "competitive_landscape",
-  "differentiation",
-  "willingness_to_pay",
-  "customer_acquisition_feasibility",
-  "distribution_channels",
-  "unit_economics",
-  "technical_feasibility",
-  "operational_complexity",
-  "regulatory_legal_risks",
-  "time_to_validation",
-  "defensibility"
-];
 var FATAL_RISKS = [
   "legally_prohibited",
   "requires_pending_regulatory_approval",
   "no_viable_acquisition_channel"
 ];
 var EVALUATION_RECOMMENDATIONS = ["PROCEED", "VALIDATE CHEAPLY", "PIVOT", "REJECT"];
-function evaluateCriteria(ev) {
+function evaluateCriteria(ev, opts = {}) {
   const errs = [];
   const warns = [];
-  if (!ev || typeof ev !== "object") return { errors: ["evaluation must be an object"], warnings: [], aggregate_score: 0 };
+  if (!ev || typeof ev !== "object") return { errors: ["evaluation must be an object"], warnings: [], aggregate_score: null };
   if (!ev.idea || typeof ev.idea !== "string" || ev.idea.trim().length < 5) errs.push("idea is required (min 5 chars)");
   if (!ev.summary || typeof ev.summary !== "string" || ev.summary.trim().length < 10) errs.push("summary is required (min 10 chars)");
   if (!EVALUATION_RECOMMENDATIONS.includes(ev.recommendation)) errs.push(`recommendation must be one of ${EVALUATION_RECOMMENDATIONS.join("|")}`);
   if (!ev.recommendation_rationale || typeof ev.recommendation_rationale !== "string" || ev.recommendation_rationale.trim().length < 10) errs.push("recommendation_rationale is required (min 10 chars)");
-  const criteria = ev.criteria;
-  if (!criteria || typeof criteria !== "object") {
-    errs.push("criteria object required with all 13 scores");
-    return { errors: errs, warnings: warns, aggregate_score: 0 };
-  }
-  let scoreSum = 0;
-  for (const name of CRITERIA) {
-    const c = criteria[name];
-    if (!c || typeof c !== "object") {
-      errs.push(`criteria.${name} required`);
-      continue;
-    }
-    if (typeof c.score !== "number" || !Number.isInteger(c.score) || c.score < 0 || c.score > 5) errs.push(`criteria.${name}.score must be integer 0-5`);
-    else scoreSum += c.score;
-    if (!Array.isArray(c.evidence_refs)) errs.push(`criteria.${name}.evidence_refs must be an array (use [] and note "unverified_assumption" if no finding)`);
-    if (c.evidence_refs?.length === 0 && c.unverified_assumption !== true) warns.push(`criteria.${name} has no evidence_refs and unverified_assumption is not true`);
-  }
   const fatalRisks = ev.fatal_risks;
   let anyFatal = false;
   if (!fatalRisks || typeof fatalRisks !== "object") {
     errs.push("fatal_risks object required");
   } else {
-    for (const r of FATAL_RISKS) {
-      if (typeof fatalRisks[r] !== "boolean") errs.push(`fatal_risks.${r} must be boolean`);
-      if (fatalRisks[r] === true) anyFatal = true;
+    for (const r2 of FATAL_RISKS) {
+      if (typeof fatalRisks[r2] !== "boolean") errs.push(`fatal_risks.${r2} must be boolean`);
+      if (fatalRisks[r2] === true) anyFatal = true;
     }
     if (anyFatal && ev.recommendation !== "REJECT") errs.push("a fatal risk is flagged true \u2014 recommendation must be REJECT");
   }
-  const maxScore = CRITERIA.length * 5;
-  const aggregate_score = Math.round(scoreSum / maxScore * 100);
-  if (aggregate_score < 30 && ev.recommendation === "PROCEED") warns.push(`aggregate score ${aggregate_score}/100 is below 30 but recommendation is PROCEED \u2014 verify this is intentional`);
-  return { errors: errs, warnings: warns, aggregate_score, score_sum: scoreSum, max_score: maxScore };
+  const r = evaluate(ev, opts);
+  errs.push(...r.errors);
+  warns.push(...r.warnings);
+  return { errors: errs, warnings: warns, aggregate_score: r.view.score, score_sum: r.view.points, max_score: r.view.max_points, view: r.view, band: r.band, proceed_ok: r.proceed_ok, proceed_blockers: r.proceed_blockers };
 }
 var CONTENT_TYPES = ["newsletter", "email", "landing_page", "document", "other"];
 function verifyContent(text2, t = today()) {
@@ -28009,7 +28144,7 @@ function validateCritique(cr) {
   if (fatalCount > 0 && cr.overall_recommendation === "PROCEED") warns.push(`${fatalCount} fatal challenge(s) but overall_recommendation is PROCEED \u2014 verify this is intentional`);
   return { errors: errs, warnings: warns };
 }
-var RESEARCH_STATUS = ["supported", "contradicted", "unsupported", "unknown"];
+var RESEARCH_STATUS = ["supported", "contradicted", "unsupported", "unknown", "none_found"];
 var CONFIDENCE = ["high", "medium", "low"];
 var TEMPORAL = ["current", "historical", "projection", "unverified_time_sensitive"];
 var EVIDENCE_RANK = ["measured", "primary", "secondary", "tertiary"];
@@ -28055,7 +28190,10 @@ function validateFinding(f, t = today()) {
     if (f.confidence === "high" && !sources.some((s) => ["measured", "primary"].includes(s?.tier)) && strong.length < 2) errs.push("high confidence needs a measured or primary source, or two independent primary/secondary sources");
     if (f.status === "contradicted" && sources.length && strong.length === 0) errs.push("contradicted needs a primary or secondary source; with tertiary sources only, record unknown");
   }
-  if (["unsupported", "unknown"].includes(f.status) && searches.length === 0) errs.push(`${f.status} claims must list the searches that were run`);
+  if (["unsupported", "unknown", "none_found"].includes(f.status) && searches.length === 0) errs.push(`${f.status} claims must list the searches that were run`);
+  const where = Array.isArray(f.searched_where) ? f.searched_where : [];
+  for (const w of where) if (typeof w !== "string" || w.trim().length < 3) errs.push("each searched_where entry must name a place searched (a site, directory, database or forum)");
+  if (f.status === "none_found" && where.length === 0) errs.push("none_found needs searched_where: the places searched (sites, directories, databases, forums), not only the queries");
   return errs;
 }
 
@@ -28336,16 +28474,16 @@ server.registerTool("begin_sprint", {
   }
 }, async ({ agent, name, idea, resume, run_mode, operating_mode, spend_cap_usd, purpose }) => {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) || "venture";
-  const t = today(), base = `sprint-${t}-${slug}`, known = new Set(store.sprintIds());
+  const t = today(), base = `sprint-${t}-${slug}`, known2 = new Set(store.sprintIds());
   const mine = sprint(), mineIsThis = mine && (mine === base || new RegExp(`^${base}-\\d+$`).test(mine));
   let id = base;
   if (mineIsThis) id = mine;
-  else if (known.has(base) && !resume) {
+  else if (known2.has(base) && !resume) {
     let n6 = 2;
-    while (known.has(`${base}-${n6}`)) n6++;
+    while (known2.has(`${base}-${n6}`)) n6++;
     id = `${base}-${n6}`;
   }
-  const resumed = known.has(id);
+  const resumed = known2.has(id);
   store.setMeta("current_sprint", id);
   store.setMeta("sprint_today", t);
   if (run_mode || !resumed) store.setMeta(`sprint_mode:${id}`, run_mode ?? "simulated");
@@ -28455,10 +28593,10 @@ server.registerTool("venture_status", {
   description: "Read-only. Where a venture stands, for /genesis:status and for progress updates: run mode, the stage reached, the latest decision, pages staged and published, emails approved and recorded as sent, spend against the cap, revenue, approvals still waiting, and whether the tamper-evident log verifies. Defaults to this chat's venture; also lists the others.",
   inputSchema: { sprint_id: external_exports.string().optional().describe("a venture id from list_ventures; defaults to this chat's") }
 }, async ({ sprint_id }) => {
-  const known = store.sprintIds(), id = sprint_id ?? sprint();
+  const known2 = store.sprintIds(), id = sprint_id ?? sprint();
   const chain = store.verifyChain();
-  const others = known.filter((v) => v !== id);
-  if (!id || !known.includes(id)) return text({ venture: null, note: sprint_id ? `no venture ${sprint_id}` : "this chat has no venture yet: run /genesis:start <idea>, or use_venture to continue one", other_ventures: others, log_intact: chain.ok, log_events: chain.count });
+  const others = known2.filter((v) => v !== id);
+  if (!id || !known2.includes(id)) return text({ venture: null, note: sprint_id ? `no venture ${sprint_id}` : "this chat has no venture yet: run /genesis:start <idea>, or use_venture to continue one", other_ventures: others, log_intact: chain.ok, log_events: chain.count });
   const ev = store.events({ sprintId: id, limit: 1e5 });
   const done = (a) => ev.filter((e) => e.kind === "action" && e.action === a && e.lifecycle === "succeeded");
   const decision = done("record_decision").at(-1);
@@ -28493,6 +28631,13 @@ server.registerTool("venture_status", {
     })(),
     validation_report: fs10.existsSync(path7.join(ventureDir(id), "validation-report.md")) ? shownDir(path7.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
+    // The latest score as the report shows it (ADR-020): the line with its coverage, or why there is none.
+    score: (() => {
+      const e = done("record_evaluation").at(-1);
+      if (!e) return null;
+      const v = viewOfEvaluation(e);
+      return { line: v.line, note: v.note, scoring_version: v.scoring_version, at: e.ts };
+    })(),
     pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
     emails: { batches_approved: done("send_email_batch").length, sends_recorded: done("record_sends").reduce((t, e) => t + (e.payload?.result?.recorded ?? 0), 0) },
     revenue_usd: Math.round(sum(p.revenue) * 100) / 100,
@@ -28990,18 +29135,19 @@ async function checkSource(s) {
   }
 }
 server.registerTool("record_research", {
-  description: "Record ONE research finding as an evidence-bearing event. supported/contradicted claims need \u22651 retrieved http(s) source with retrieved_at; unsupported/unknown claims must list the searches that were run. Never cite a source you did not retrieve in this run. Findings never become business outcomes.",
+  description: "Record ONE research finding as an evidence-bearing event. supported/contradicted claims need \u22651 retrieved http(s) source with retrieved_at; unsupported/unknown claims must list the searches that were run. none_found records a search that came back empty (no paying customers, no complaints, no regulation found): list the searches and, in searched_where, the places searched. Never cite a source you did not retrieve in this run. Findings never become business outcomes.",
   inputSchema: {
     agent: AGENT,
     question: external_exports.string().min(3).max(300),
     claim: external_exports.string().min(3).max(500),
-    status: external_exports.enum(["supported", "contradicted", "unsupported", "unknown"]),
+    status: external_exports.enum(RESEARCH_STATUS),
     confidence: external_exports.enum(["high", "medium", "low"]),
     temporal: external_exports.enum(["current", "historical", "projection", "unverified_time_sensitive"]),
     as_of: external_exports.string().optional(),
     sources: external_exports.array(SOURCE).max(10).default([]),
     searches: external_exports.array(external_exports.string().min(3)).max(20).default([]),
     notes: external_exports.string().max(1e3).optional(),
+    searched_where: external_exports.array(external_exports.string().min(3).max(120)).max(20).optional().describe("For none_found (optional otherwise): the places searched, e.g. 'Shopify App Store reviews', 'r/msp', 'Atlassian Community', 'Product Hunt'"),
     measured: external_exports.array(external_exports.string().min(8).max(80)).max(5).optional().describe("event ids of successful data_lookup calls in this venture that the finding rests on. The server copies the provider, query, numbers and date from each lookup; a measured source ranks above any web page."),
     idempotency_key: KEY_REQUIRED
   }
@@ -29045,17 +29191,29 @@ server.registerTool("record_research", {
   const source_details = sources.map((s, i) => ({ ...s, fetch: checks[i] }));
   return {
     result: { recorded: true, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, sources_reachable: reachable, sources_cited: sources.length, measured_cited: measured.length },
-    request_echo: { question: args.question, claim: args.claim, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, as_of: args.as_of ?? null, notes: args.notes ?? null, source_details },
+    request_echo: {
+      question: args.question,
+      claim: args.claim,
+      status: args.status,
+      confidence,
+      confidence_adjusted_from: adjusted,
+      temporal: args.temporal,
+      as_of: args.as_of ?? null,
+      notes: args.notes ?? null,
+      source_details,
+      ...args.searched_where?.length ? { searched_where: args.searched_where } : {}
+    },
     evidence: [
       ...measured.map((m) => ({ type: "measured", ref: m.lookup_id, hash: sha256(canonical(m.values ?? null)) })),
       ...args.sources.map((s, i) => ({ type: "source", ref: s.url, ...checks[i].http_status === 200 && checks[i].body_hash ? { hash: checks[i].body_hash } : {} })),
-      ...args.searches.map((q) => ({ type: "search", ref: q }))
+      ...args.searches.map((q) => ({ type: "search", ref: q })),
+      ...(args.searched_where ?? []).map((w) => ({ type: "searched_where", ref: w }))
     ]
   };
 } }));
 server.registerTool("list_research", {
   description: "List recorded research findings for the current sprint (or a given sprint id), newest first. Read-only.",
-  inputSchema: { sprint_id: external_exports.string().optional(), status: external_exports.enum(["supported", "contradicted", "unsupported", "unknown"]).optional(), limit: external_exports.number().int().min(1).max(200).default(50) }
+  inputSchema: { sprint_id: external_exports.string().optional(), status: external_exports.enum(RESEARCH_STATUS).optional(), limit: external_exports.number().int().min(1).max(200).default(50) }
 }, async ({ sprint_id, status: status2, limit }) => {
   const sid = sprint_id ?? sprint();
   const all = store.events({ sprintId: sid ?? void 0, limit: 1e5 }).filter((e) => !sid || e.sprint_id === sid);
@@ -29305,14 +29463,30 @@ server.registerTool("list_comparables", {
     section: comparablesSection(list, br, st)
   });
 });
-var CRITERION_SCHEMA = external_exports.object({
-  score: external_exports.number().int().min(0).max(5).describe("0 = very weak, 5 = very strong"),
-  evidence_refs: external_exports.array(external_exports.string().min(1)).default([]).describe("Event IDs of supporting research findings, or empty if unverified_assumption=true"),
-  unverified_assumption: external_exports.boolean().optional().describe("True if this criterion is scored from assumption, not from recorded research findings"),
-  notes: external_exports.string().max(400).optional()
-});
+var CRITERION_SCHEMA = external_exports.union([
+  external_exports.object({
+    score: external_exports.number().int().min(0).max(5).describe("0 = very weak, 5 = very strong (inverted criteria: 5 = none entrenched / simple / clean)"),
+    evidence_refs: external_exports.array(external_exports.string().min(1)).min(1).describe("Event ids of the findings, comparables or data lookups this score rests on (list_research, list_comparables). A finding whose search found nothing counts, and scores low where absence is bad"),
+    basis: external_exports.enum(Object.keys(WTP_BASIS)).optional().describe("willingness_to_pay only, required there: direct (max 5: pre-sale, deposit, signed commitment), same_offer (max 4: the same offer bought by the same kind of buyer at a comparable price), substitute (max 3: comparable buyers paying comparable prices for close substitutes), searched_none (max 1)"),
+    notes: external_exports.string().max(400).optional()
+  }).strict(),
+  external_exports.object({
+    known: external_exports.literal(false),
+    missing: external_exports.string().min(10).max(300).describe("What research would settle it. Use this only for a question that was never researched")
+  }).strict()
+]);
+function refKinds(events) {
+  const kinds = /* @__PURE__ */ new Map();
+  for (const e of events) {
+    if (e.kind !== "action" || e.lifecycle !== "succeeded") continue;
+    if (e.action === "record_research") kinds.set(e.id, ["supported", "contradicted"].includes(e.payload?.request_echo?.status) ? "evidence" : "searched_none");
+    else if (e.action === "record_comparable") kinds.set(e.id, "evidence");
+    else if (e.action === "data_lookup" && e.payload?.result?.ok === true) kinds.set(e.id, "evidence");
+  }
+  return (ref) => kinds.get(ref) ?? null;
+}
 server.registerTool("record_evaluation", {
-  description: "Record an opportunity evaluation scored against 13 criteria. Must be called by the evaluator agent only. Evidence refs must be event IDs from list_research. Fatal risks override aggregate scores and require REJECT.",
+  description: "Record an opportunity evaluation against the 14 criteria. Evaluator agent only, after the critique. Each criterion is either {score 0-5, evidence_refs (findings, comparables or lookups of this venture), basis for willingness_to_pay} or {known: false, missing} for a question that was never researched. The server computes the score from the known criteria only, refuses PROCEED unless the score is 60+, willingness_to_pay is 4+ and a reach criterion is 4+, and shows no score below 7 known criteria or without evidence on demand, payment and reach. Fatal risks require REJECT.",
   inputSchema: {
     agent: AGENT,
     idea: external_exports.string().min(5).max(500).describe("The business idea being evaluated"),
@@ -29321,41 +29495,68 @@ server.registerTool("record_evaluation", {
     fatal_risks: external_exports.object(Object.fromEntries(FATAL_RISKS.map((r) => [r, external_exports.boolean()]))),
     recommendation: external_exports.enum(EVALUATION_RECOMMENDATIONS),
     recommendation_rationale: external_exports.string().min(10).max(1e3),
+    rescore_of: external_exports.string().min(8).max(80).optional().describe("When rescoring recorded findings (/genesis:rescore): the event id of the evaluation this one replaces"),
     idempotency_key: KEY_REQUIRED
   }
 }, async (args) => act({ name: "record_evaluation", args, execute: () => {
-  const { errors, warnings, aggregate_score, score_sum, max_score } = evaluateCriteria(args);
-  if (errors.length) throw new Error(`INVALID evaluation: ${errors.join("; ")}`);
   const activeSprint = sprint();
   if (!activeSprint) throw new Error("no active sprint \u2014 call begin_sprint before record_evaluation");
-  const sprintEvents = store.events({ sprintId: activeSprint, limit: 1e5 });
+  const sprintEvents = store.events({ sprintId: activeSprint, limit: 1e5 }).filter((e) => e.sprint_id === activeSprint);
   const critiquesRecorded = sprintEvents.filter((e) => e.kind === "action" && e.action === "record_critique" && e.lifecycle === "succeeded");
   if (critiquesRecorded.length === 0) throw new Error("state machine violation: record_critique must be called before record_evaluation \u2014 the critic must form an independent view first");
-  const allResearch = sprintEvents.filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded").map((e) => e.id);
-  const allRefIds = Object.values(args.criteria).flatMap((c) => c.evidence_refs ?? []).filter((r) => r.length > 0);
-  const unknown2 = allRefIds.filter((r) => !allResearch.includes(r));
-  if (unknown2.length) throw new Error(`INVALID evaluation: unknown research event IDs: ${unknown2.join(", ")} \u2014 use list_research to verify event IDs`);
+  const priorEvals = sprintEvents.filter((e) => e.kind === "action" && e.action === "record_evaluation" && e.lifecycle === "succeeded");
+  let rescoreOf = null;
+  if (args.rescore_of) {
+    const hits = priorEvals.filter((e) => e.id.startsWith(args.rescore_of));
+    if (hits.length !== 1) throw new Error(`INVALID evaluation: rescore_of ${args.rescore_of} ${hits.length ? "matches more than one evaluation" : "is not an evaluation of this venture"} \u2014 use list_evaluations`);
+    rescoreOf = hits[0];
+  }
+  const { errors, warnings, aggregate_score, view, band, proceed_ok, proceed_blockers } = evaluateCriteria(args, { refKind: refKinds(sprintEvents) });
+  if (errors.length) throw new Error(`INVALID evaluation: ${errors.join("; ")}`);
+  const allRefIds = [...new Set(Object.values(args.criteria).flatMap((c) => c.evidence_refs ?? []))];
+  const previous = rescoreOf ? viewOfEvaluation(rescoreOf) : null;
+  const scored = {
+    scoring_version: 2,
+    score: view.score,
+    scorable: view.scorable,
+    known_count: view.known_count,
+    total: view.total,
+    score_line: view.line,
+    score_note: view.note,
+    missing_requirements: view.missing_requirements,
+    not_known: view.not_known,
+    band,
+    proceed_ok,
+    proceed_blockers,
+    ...rescoreOf ? { rescore_of: rescoreOf.id, previous_score: previous.score, previous_line: previous.line } : {}
+  };
   return {
-    result: { recorded: true, recommendation: args.recommendation, aggregate_score, score_sum, max_score, warnings },
-    request_echo: { idea: args.idea, summary: args.summary, recommendation: args.recommendation, recommendation_rationale: args.recommendation_rationale, aggregate_score, score_sum, max_score, warnings },
-    evidence: allRefIds.map((r) => ({ type: "causation", ref: r }))
+    result: { recorded: true, recommendation: args.recommendation, aggregate_score, ...scored, warnings },
+    request_echo: { idea: args.idea, summary: args.summary, recommendation: args.recommendation, recommendation_rationale: args.recommendation_rationale, aggregate_score, ...scored, criteria: args.criteria, fatal_risks: args.fatal_risks, warnings },
+    evidence: [...allRefIds.map((r) => ({ type: "causation", ref: r })), ...rescoreOf ? [{ type: "rescore_of", ref: rescoreOf.id }] : []]
   };
 } }));
 server.registerTool("list_evaluations", {
-  description: "List recorded opportunity evaluations for the current sprint. Read-only.",
+  description: 'List recorded opportunity evaluations for the current sprint, newest first, each with its score line ("61 out of 100, based on 8 of 14 criteria", or why there is no score), the criteria that are not known, the band the thresholds give, and the note that goes under the score. Read-only.',
   inputSchema: { sprint_id: external_exports.string().optional(), limit: external_exports.number().int().min(1).max(100).default(20) }
 }, async ({ sprint_id, limit }) => {
   const sid = sprint_id ?? sprint();
   if (!sid) return text({ today: today(), sprint_id: null, count: 0, evaluations: [], note: "no active sprint" });
-  const rows = store.events({ sprintId: sid, limit: 1e5 }).filter((e) => e.kind === "action" && e.action === "record_evaluation" && e.lifecycle === "succeeded");
-  const evals = rows.map((e) => ({
-    event_id: e.id,
-    ts: e.ts,
-    claimed_agent: e.claimed_agent,
-    authorized_by: e.payload.result?.authorized_by ?? null,
-    ...e.payload.request_echo,
-    evidence_refs: e.evidence.filter((x) => x.type === "causation").map((x) => x.ref)
-  }));
+  const rows = store.events({ sprintId: sid, limit: 1e5 }).filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_evaluation" && e.lifecycle === "succeeded");
+  const evals = rows.map((e) => {
+    const v = viewOfEvaluation(e);
+    return {
+      event_id: e.id,
+      ts: e.ts,
+      claimed_agent: e.claimed_agent,
+      authorized_by: e.payload.result?.authorized_by ?? null,
+      ...e.payload.request_echo,
+      scoring_version: v.scoring_version,
+      score_line: v.line,
+      score_note: v.note,
+      evidence_refs: e.evidence.filter((x) => x.type === "causation").map((x) => x.ref)
+    };
+  });
   return text({ today: today(), sprint_id: sid, count: evals.length, evaluations: evals.slice(-limit).reverse() });
 });
 var CHALLENGE_SCHEMA = external_exports.object({
@@ -29471,6 +29672,14 @@ server.registerTool("record_decision", {
       if (evalsAfterReject.length === 0) throw new Error(`PROCEED-after-REJECT requires a new record_evaluation after the last REJECT (${priorRejects[priorRejects.length - 1].id}) \u2014 re-run the evaluator with updated evidence before recording PROCEED`);
       if (!evalsAfterReject.map((e) => e.id).includes(args.evaluation_ref)) throw new Error(`PROCEED-after-REJECT: evaluation_ref must be from a new evaluation cycle (after ${priorRejects[priorRejects.length - 1].id})`);
     }
+  }
+  const evalEvent = evalEvents.find((e) => e.id === args.evaluation_ref);
+  const evalEcho = evalEvent.payload?.request_echo ?? {};
+  if (args.outcome === "PROCEED") {
+    if (evalEcho.scoring_version !== 2) throw new Error("INVALID decision: PROCEED needs an evaluation on the current scale (14 criteria, unknowns left out). This one is on the old scale: rescore the venture first (/genesis:rescore)");
+    if (!evalEcho.proceed_ok) throw new Error(`INVALID decision: PROCEED is not allowed by evaluation ${evalEvent.id}: ${(evalEcho.proceed_blockers ?? []).join("; ")}. Choose VALIDATE CHEAPLY, PIVOT or REJECT`);
+  } else if (evalEcho.scoring_version === 2 && evalEcho.band && evalEcho.band !== "NOT ENOUGH EVIDENCE" && evalEcho.band !== args.outcome) {
+    warnings.push(`the evaluation's score puts this in ${evalEcho.band}; the decision is ${args.outcome}, so the rationale should say why`);
   }
   const evidence = [
     { type: "causation", ref: args.evaluation_ref },

@@ -94,8 +94,16 @@ One `critic` agent. Its prompt holds:
 Never give it scores. In deep mode, it also checks that sources are independent.
 
 ## 6. Score
-One `evaluator` agent, after the critique, scores the 13 criteria from `list_research`, citing findings, with the
+One `evaluator` agent, after the critique, scores the 14 criteria from `list_research`, citing findings, with the
 comparables and the base rate in its prompt (from `list_comparables`). It does not see the critique.
+
+Each criterion is either scored 0 to 5 from cited findings, or recorded as not known with what research would settle
+it. Only a question that was never researched is not known: a search that found nothing (a `none_found` finding) is
+known, and scores low where the absence is bad news. The server computes the score from the known criteria only and
+returns it as a line, for example "61 out of 100, based on 8 of 14 criteria". It shows no score with fewer than 7
+known criteria, or without evidence on demand, on payment (willingness to pay or proof of a paying market) and on
+reach (acquisition or channels); the line then says which is missing. PROCEED is refused unless the score is 60 or
+more, willingness to pay is 4 or more and the better reach criterion is 4 or more (ADR-020).
 
 ## 7. Decide
 One `decision` agent records the decision (`record_decision`). It reads:
@@ -121,8 +129,11 @@ not measured". Use the same wording in the report.
 ## 9. Report
 Write `<venture>/validation-report.md`, plain and short, from the record:
 1. **Verdict** and why, in one or two sentences.
-2. **Scorecard:** the 13 criteria, each out of 100 (its 0 to 5 score times 20), with a one-line reason and the finding
-   ids; the total out of 100.
+2. **Scorecard:** the score line exactly as `list_evaluations` gives it (`score_line`), and directly under it the
+   `score_note`: "This score rates the idea on the evidence found. It does not predict the outcome, which also depends
+   on the founder's reach and execution." Then the 14 criteria as a table: score out of 5 with a one-line reason and
+   the finding ids, or "not known" with what would settle it. With no score, list what is missing instead of a
+   number.
 3. **Strongest evidence for and against:** three to five each, with source links and finding ids.
 4. **Could AI replace this?**
    - the result and the job as tested;

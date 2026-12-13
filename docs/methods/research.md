@@ -95,15 +95,22 @@ Each finding is recorded with `record_research` (one call per claim):
 ```
 question   which §1 question it answers
 claim      one sentence, falsifiable
-status     supported | contradicted | unsupported | unknown
+status     supported | contradicted | unsupported | unknown | none_found
 confidence high | medium | low
 temporal   current | historical | projection | unverified_time_sensitive
 as_of      current → today; historical → the date it held; projection → the forecast horizon; never in the future
 sources    [{url, title, published?, retrieved_at (today), tier, excerpt ≤ 25 words, excerpt_kind verbatim|snippet|paraphrase}]   (required for supported/contradicted unless measured is given; contradicted needs a measured, primary or secondary source)
 measured   [event ids of data_lookup calls]                            (the server builds a measured source from each)
-searches   [queries that were run]                                     (required for unsupported/unknown)
+searches   [queries that were run]                                     (required for unsupported/unknown/none_found)
+searched_where [places searched: sites, directories, forums, databases] (required for none_found)
 notes      why it matters for the decision; what would change the status
 ```
+
+**A search that found nothing is a finding.** When you look for something that matters to the decision (people paying
+for this, people complaining about the problem, a rule that applies, a failed competitor) and find none, record it
+with status `none_found`: the claim says what was not found, `searches` lists the queries and `searched_where` the
+places you looked. The scorer counts it as known: an empty search for paying customers is bad news, not a gap. Only
+a question that was never researched is unknown.
 
 The agent's reply to Atlas is a **decision summary**: the three to five findings that most change the plan, the contradictions, the unknowns that are worth paying to resolve, and an explicit list of the brief's assumptions that remain unsupported.
 

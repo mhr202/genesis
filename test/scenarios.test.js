@@ -9,14 +9,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { evaluateCriteria, validateCritique, validateDecision, verifyContent, CRITERIA, FATAL_RISKS } from "../mcp/grounding.js";
+import { scoredCriteria } from "./helpers/evaluation.js";
 
 const TODAY = "2026-11-01";
 
-// Helper: build a complete criteria object from a score map (missing criteria default to 2)
+// Helper: build a complete criteria object from a score map (missing criteria default to 2), each resting on a
+// placeholder finding id. The scenarios were written before the competition criterion was split (ADR-020):
+// competitive_landscape maps to entrenched_incumbents, and paying_market_proof takes the default.
 function makeCriteria(scores = {}) {
-  return Object.fromEntries(
-    CRITERIA.map((c) => [c, { score: scores[c] ?? 2, evidence_refs: [], unverified_assumption: true }])
-  );
+  const { competitive_landscape, ...rest } = scores;
+  return scoredCriteria(["evt-scenario", "evt-scenario-2"], { ...(competitive_landscape !== undefined ? { entrenched_incumbents: competitive_landscape } : {}), ...rest }, 2);
 }
 // Helper: build fatal_risks object
 function noFatals() { return Object.fromEntries(FATAL_RISKS.map((r) => [r, false])); }
@@ -40,10 +42,10 @@ describe("Scenario 1 — Weak idea (B2B SEO tool for accountants)", () => {
     assert.ok(aggregate_score < 40, `expected aggregate < 40, got ${aggregate_score}`);
   });
 
-  it("PROCEED with this aggregate triggers a warning", () => {
+  it("PROCEED with this score is refused (the PROCEED floor)", () => {
     const ev = { idea: "AI SEO tool", summary: "test", criteria: makeCriteria(scores), fatal_risks: noFatals(), recommendation: "PROCEED", recommendation_rationale: "Optimistic about market." };
-    const { warnings } = evaluateCriteria(ev);
-    assert.ok(warnings.some((w) => w.includes("aggregate score")));
+    const { errors } = evaluateCriteria(ev);
+    assert.ok(errors.some((e) => e.includes("PROCEED is not allowed")));
   });
 
   it("critique can flag missing demand evidence and crowded market", () => {
@@ -193,7 +195,7 @@ describe("Scenario 6 — Niche opportunity with strong signal (PROCEED)", () => 
     customer_pain: 5, demand_evidence: 4, competitive_landscape: 5,
     differentiation: 5, willingness_to_pay: 4, customer_acquisition_feasibility: 5,
     distribution_channels: 5, unit_economics: 5, technical_feasibility: 5,
-    operational_complexity: 5, regulatory_legal_risks: 5, time_to_validation: 5, defensibility: 3,
+    operational_complexity: 5, regulatory_legal_risks: 5, time_to_validation: 5, defensibility: 3, paying_market_proof: 4,
   };
 
   it("aggregate score is in the PROCEED range (≥ 60)", () => {

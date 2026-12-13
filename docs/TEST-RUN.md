@@ -62,6 +62,23 @@ What to check:
 - The decision's reasoning states the base rate ("2 of 6 similar products are still active"). `/genesis:status`
   shows the count and the base rate.
 
+### Score and coverage (part of every validation)
+- The report's scorecard starts with the score line, for example "61 out of 100, based on 8 of 14 criteria", and
+  directly under it: "This score rates the idea on the evidence found. It does not predict the outcome, which also
+  depends on the founder's reach and execution."
+- Criteria with no finding behind them say "not known" with what would settle them; they are not scored 1 or 2.
+- With fewer than 7 known criteria, or no evidence on demand, payment or reach, there is no number: the report says
+  "Not enough evidence to score" and what is missing. The card shows "NO SCORE".
+- The card shows the coverage under the score ring and "Rates the evidence, not the outcome".
+- `/genesis:status` shows the same score line.
+
+### Rescore
+- `/genesis:rescore <venture id>` on a validated venture runs only the evaluator and then the decision agent: no
+  research agent, no web search. The new evaluation names the old one (`rescore_of`), the report gets a Changes
+  section with the old and new score and verdict, and the chat ends with a table of both.
+- Before a release, `npm run judgment:check` passes (every backtest in `test/judgment/set.json` scores above every
+  discovery idea, and the evaluator and decision prompts match the recorded results).
+
 ## 6. Discover ideas
 - **Chat D:** `/genesis:discover I build Shopify stores for clients`. Answer the four questions, and choose **Shortlist
   only** for a cheaper first run.

@@ -13,7 +13,8 @@ decide how to shape it. Then they build the offer: a sample of the product, a la
 button, and a batch of reviewed outreach emails. Success is measured by someone actually paying.
 
 Only want to know whether an idea is any good? `/genesis:validate <idea>` researches it with sources, has a critic
-challenge the research, scores it on 13 criteria and gives a go/no-go verdict in a written report. Nothing is built,
+challenge the research, scores it on 14 criteria (counting only those with evidence, and saying how many) and gives a
+go/no-go verdict in a written report. Nothing is built,
 sent or charged.
 
 No idea yet? `/genesis:discover` finds some from evidence: where people already pay, are forced to act, or ask for
@@ -62,6 +63,7 @@ To update later: `claude plugin marketplace update genesis`. To remove: `claude 
 | `/genesis:validate <idea>` | Researches an idea and decides whether it's worth building, without building anything: findings with sources, what happened to five to eight similar real products (with a base rate: how many are still active and how many show paying customers), a substitution test (could a buyer just ask a general AI assistant to do this?), an independent critique, a 13-criteria score, a verdict, and a report in the venture's folder. Choose **quick** (about 10 to 15 findings) or **deep** (25 to 40, every question checked against two independent sources). It ends with a shareable verdict card, a 1200x630 image in the venture's folder (SVG, plus PNG if `rsvg-convert` is installed), which never leaves your machine. Afterwards you can build it, dig deeper on one question, or compare it with other ideas you've validated |
 | `/genesis:discover [about you]` | For when you have no idea. Asks about your commitment (side hustle, part-time or full time), whether you want a business or an open-source project, how much you'll invest, your goal, field, reach, customers, risk, country, skills, income target and what you won't do. Before any research it checks your answers for combinations that rarely work (for example income within 30 days, part time, with no audience) and asks whether to relax one. Ideas that break your profile are filtered with the reason, ideas a platform already offers free are dropped, and up to three finalists are picked, one per kind of evidence. If nothing fits, it says so plainly, names the constraint that blocked most ideas, and offers a narrower rerun. Then it finds signals (what people already pay for, deadlines that force them to act, public requests), turns them into 10 to 15 ideas that each cite a signal, screens them, validates the top three and compares them. Choose **shortlist only** to stop at the ranked shortlist, at about a third of the cost |
 | `/genesis:status` | Shows where the venture stands: stage, decision, page, emails, spend, revenue, approvals waiting, log health |
+| `/genesis:rescore <venture ids>` | Rescores validated ventures on the findings already recorded: reruns only the evaluator and decision agents, with no new research, and shows the old and new score and verdict. |
 
 At the start, Genesis asks for a **run mode** and a **spending cap**:
 - **Simulated:** nothing leaves your machine. Start here.

@@ -15,6 +15,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { openStore } from "../mcp/store.js";
 import { validateDecision, validateCritique, evaluateCriteria, CRITERIA, FATAL_RISKS } from "../mcp/grounding.js";
+import { scoredCriteria, unknownCriteria } from "./helpers/evaluation.js";
 import { tmpDb } from "./helpers/tmp.js";
 import { startServer } from "./helpers/mcp-client.js";
 
@@ -30,8 +31,9 @@ function runGate(tool, tool_input, env = {}, extra = {}) {
 const MCP = (t) => `mcp__genesis-actions__${t}`;
 
 // Helpers for building store fixtures
-function makeScores(overrides = {}) {
-  return Object.fromEntries(CRITERIA.map((c) => [c, { score: overrides[c] ?? 3, evidence_refs: [], unverified_assumption: true }]));
+// With no refs nothing is known (no score shown); with refs every criterion rests on them.
+function makeScores(overrides = {}, refs = null) {
+  return refs ? scoredCriteria(refs, overrides) : unknownCriteria();
 }
 function noFatals() { return Object.fromEntries(FATAL_RISKS.map((r) => [r, false])); }
 
@@ -490,7 +492,8 @@ describe("M. Authorized path — full judgment sprint succeeds when sequence is 
     const evalR = await srv.call("record_evaluation", {
       agent: "evaluator", idea: "CPE credit tracker for enrolled agents",
       summary: "Clear regulatory need (72 CPE credits required); market is niche but focused. Competitive landscape and WTP are unverified.",
-      criteria: makeScores({ customer_pain: 4, demand_evidence: 3, competitive_landscape: 2, differentiation: 3, willingness_to_pay: 2 }),
+      // The only finding is a search that found nothing (unsupported), so where absence is bad the scores are 0 or 1 (ADR-020).
+      criteria: makeScores({ customer_pain: 1, demand_evidence: 1, paying_market_proof: 1, willingness_to_pay: 1, customer_acquisition_feasibility: 1, distribution_channels: 1, entrenched_incumbents: 2, differentiation: 3 }, [resEventId]),
       fatal_risks: noFatals(),
       recommendation: "VALIDATE CHEAPLY",
       recommendation_rationale: "Regulatory pain is clear; WTP and competitive density are unknown.",

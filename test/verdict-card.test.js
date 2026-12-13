@@ -119,3 +119,18 @@ describe("render_verdict_card", () => {
     assert.equal(r.ok, false);
   });
 });
+
+describe("the card shows what the score rests on (ADR-020)", () => {
+  const base = { idea: "A testimonial wall for small businesses", verdict: "VALIDATE CHEAPLY", findings: 12, sourced: 10, unsupported: 2, date: "2026-12-12", lines: [] };
+  test("a score carries its coverage and the note that it rates the evidence", () => {
+    const svg = renderVerdictCard({ ...base, score: 64, coverage: "based on 11 of 14 criteria" });
+    assert.match(svg, />64</); assert.match(svg, /BASED ON 11 OF 14 CRITERIA/); assert.match(svg, /Rates the evidence, not the outcome/);
+  });
+  test("without enough evidence there is no number", () => {
+    const svg = renderVerdictCard({ ...base, score: null, coverage: "not enough evidence (5 of 14)" });
+    assert.match(svg, /NO SCORE/); assert.match(svg, /NOT ENOUGH EVIDENCE \(5 OF 14\)/); assert.doesNotMatch(svg, /\/ 100/);
+  });
+  test("an old-scale score says so", () => {
+    assert.match(renderVerdictCard({ ...base, score: 49, coverage: "old scale" }), /OLD SCALE/);
+  });
+});

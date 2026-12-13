@@ -12,6 +12,8 @@ Then answer in this shape, plain and short:
 
 **<venture name or id>**, <run mode>, stage: <stage>
 - **Decision:** <outcome>, or "not decided yet"
+- **Score:** when `score` is not null, its `line` exactly as given ("61 out of 100, based on 8 of 14 criteria", or
+  why there is no score), then its `note` on the next line
 - **Research:** <n> findings; for a venture in validate mode, the validation report's path, or "report not written yet"
 - **Comparables:** when `comparables` is not null: how many, and its `says` sentence (the base rate, or why there is
   none), plus its `note` when no failed comparables were found

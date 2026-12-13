@@ -9,7 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { tmpDb } from "./helpers/tmp.js";
 import { startServer } from "./helpers/mcp-client.js";
-import { CRITERIA, FATAL_RISKS } from "../mcp/grounding.js";
+import { CRITERIA, FATAL_RISKS, today } from "../mcp/grounding.js";
+import { proceedCriteria } from "./helpers/evaluation.js";
 
 let n = 0; const key = (p) => `${p}-${process.pid}-${++n}-key`;
 const row = (winner, i = 0) => ({ outcome: `outcome ${i}`, product_promise: "the product's promise", attempt_result: "what the attempt produced", winner });
@@ -76,7 +77,6 @@ describe("record_substitution", () => {
 
 describe("a replaced result constrains PROCEED", () => {
   let t, company, srv, evalRef, critRef;
-  const scores = Object.fromEntries(CRITERIA.map((c) => [c, { score: 3, evidence_refs: [], unverified_assumption: true }]));
   const fatals = Object.fromEntries(FATAL_RISKS.map((r) => [r, false]));
   const decide = (extra) => srv.call("record_decision", { agent: "decision", idea: "lease risk reviews", outcome: "PROCEED", rationale: "Evidence supports building it now; no comparables were found, so there is no base rate.", evaluation_ref: evalRef, critique_ref: critRef, idempotency_key: key("dec"), ...extra });
   before(async () => {
@@ -90,7 +90,10 @@ describe("a replaced result constrains PROCEED", () => {
     // The comparables step (ADR-019): a search for failed products that found none.
     await srv.call("record_research", { agent: "research", question: "Comparables (failures): which lease review services shut down?", claim: "No failed comparables were found", status: "unknown", confidence: "low", temporal: "current", searches: ["lease review service shut down", "lease review startup closed"], idempotency_key: key("rr") });
     const critR = (await srv.call("record_critique", { agent: "critic", idea: "lease risk reviews", challenges: [{ dimension: "assumption", challenge: "A general assistant may already do this job well enough.", severity: "significant", missing_evidence_for: "what buyers need beyond a chat answer" }], overall_recommendation: "VALIDATE CHEAPLY", overall_rationale: "Substitution risk is high.", idempotency_key: key("crit") })); critRef = critR.data?.event_id;
-    const evalR = await srv.call("record_evaluation", { agent: "evaluator", idea: "lease risk reviews", summary: "Middling evidence throughout.", criteria: scores, fatal_risks: fatals, recommendation: "VALIDATE CHEAPLY", recommendation_rationale: "Demand is unclear and unproven.", idempotency_key: key("eval") });
+    // A sourced finding the evaluation rests on, scored to clear the PROCEED floor (ADR-020), so the substitution rule is what decides.
+    const paid = await srv.call("record_research", { agent: "research", question: "Do landlords pay for lease reviews?", claim: "Landlord lease reviews sell at $99 each.", status: "supported", confidence: "low", temporal: "current", sources: [{ url: "https://example.com/lease-reviews", retrieved_at: today() }], idempotency_key: key("rr") });
+    assert.equal(paid.ok, true, paid.text);
+    const evalR = await srv.call("record_evaluation", { agent: "evaluator", idea: "lease risk reviews", summary: "Middling evidence throughout.", criteria: proceedCriteria([paid.data.event_id]), fatal_risks: fatals, recommendation: "VALIDATE CHEAPLY", recommendation_rationale: "Demand is unclear and unproven.", idempotency_key: key("eval") });
     evalRef = evalR.data?.event_id;
     assert.ok(critRef && evalRef);
   });

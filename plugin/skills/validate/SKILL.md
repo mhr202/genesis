@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Validate a business idea without building anything - detailed research with sources, an independent critique, a 13-criteria score and a go/no-go decision, written up as a validation report. Use when the user runs /genesis:validate <idea> (or /genesis-validate in the Genesis repository), asks to validate, research or pressure-test a business idea, asks "is this a good idea", or asks to compare ideas they have validated.
+description: Validate a business idea without building anything - detailed research with sources, an independent critique, a 14-criteria score with its evidence coverage and a go/no-go decision, written up as a validation report. Use when the user runs /genesis:validate <idea> (or /genesis-validate in the Genesis repository), asks to validate, research or pressure-test a business idea, asks "is this a good idea", or asks to compare ideas they have validated.
 argument-hint: <idea>
 ---
 
@@ -92,8 +92,10 @@ on it at deep standards, then run the pipeline's critique, score, decide, report
 
 ## Compare
 Call `list_ventures`. Read `validation-report.md` from each venture folder that has one (`company/ventures/<id>/`).
-Make a table with one row per idea: the idea, verdict, score out of 100, strongest evidence for, biggest risk, biggest
-unknown, and date validated. Then recommend one, with the reason taken from the reports. Write it to
+Make a table with one row per idea: the idea, verdict, the score line as its report gives it (with its coverage, for
+example "61 out of 100, based on 8 of 14 criteria", or "not enough evidence"), strongest evidence for, biggest risk,
+biggest unknown, and date validated. Mark a report scored on the old scale (before 0.9.0) as "old scale": it is not
+comparable, and `/genesis:rescore` brings it onto the current one. Then recommend one, with the reason taken from the reports. Write it to
 `company/comparison-<today>.md` and give the table in the chat. If fewer than two ideas have reports, say so and
 offer to validate another.
 

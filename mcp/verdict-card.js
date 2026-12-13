@@ -4,6 +4,7 @@
 // is installed. Nothing here touches the network.
 
 import * as DL from "./data-lookups.js";
+import * as SC from "./scoring.js";
 
 export const REPO = "github.com/mhr202/genesis";
 export const W = 1200, H = 630;
@@ -60,6 +61,7 @@ export function collectCardData({ events, today, candidate = null, profile = nul
   const start = events.find((e) => e.kind === "system" && e.payload?.message === "sprint started")?.payload ?? {};
   const decision = ok("record_decision").at(-1), evaluation = ok("record_evaluation").at(-1), sub = ok("record_substitution").at(-1);
   const findings = ok("record_research");
+  const scoreView = evaluation ? SC.viewOfEvaluation(evaluation) : null;
   const sourced = findings.filter((e) => (e.evidence ?? []).some((x) => x.type === "source" || x.type === "measured")).length;
   const unsupported = findings.filter((e) => ["unsupported", "unknown"].includes(e.payload?.request_echo?.status)).length;
   const lines = [];
@@ -77,7 +79,9 @@ export function collectCardData({ events, today, candidate = null, profile = nul
   return {
     idea: String(start.idea ?? start.name ?? "Untitled idea").replace(/\s*\(from \S+ c\d+\)\s*$/, ""),
     verdict: decision ? (decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null) : null,
-    score: evaluation ? (evaluation.payload?.result?.aggregate_score ?? evaluation.payload?.request_echo?.aggregate_score ?? null) : null,
+    score: scoreView?.score ?? null,
+    // How much the score rests on (ADR-020): "8 of 14 criteria", "not enough evidence", or the old scale.
+    coverage: !scoreView ? null : scoreView.scoring_version !== 2 ? "old scale" : scoreView.scorable ? `based on ${scoreView.known_count} of ${scoreView.total} criteria` : `not enough evidence (${scoreView.known_count ?? 0} of ${scoreView.total})`,
     // The card carries the day the verdict was reached (local time), not the day it was drawn.
     findings: findings.length, sourced, unsupported, date: decision?.ts ? localYmd(decision.ts) : today, lines,
   };
@@ -159,8 +163,11 @@ export function renderVerdictCard(d) {
   svg.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${T.track}" stroke-width="${sw}"/>`);
   if (score !== null && score > 0) svg.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="url(#arc)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`);
   svg.push(`<text x="${cx}" y="${cy + 22}" text-anchor="middle" font-size="${score === null ? 72 : 80}" font-weight="900" fill="${T.ink}">${score === null ? "–" : score}</text>`);
-  svg.push(`<text x="${cx}" y="${cy + 54}" text-anchor="middle" font-size="18" font-weight="700" fill="${T.muted}">${score === null ? "NOT SCORED" : "/ 100"}</text>`);
-  svg.push(`<text x="${cx}" y="${cy + r + 52}" text-anchor="middle" font-size="16" font-weight="700" letter-spacing="3" fill="${T.muted}">OPPORTUNITY SCORE</text>`);
+  svg.push(`<text x="${cx}" y="${cy + 54}" text-anchor="middle" font-size="18" font-weight="700" fill="${T.muted}">${score === null ? (d.coverage?.startsWith("not enough") ? "NO SCORE" : "NOT SCORED") : "/ 100"}</text>`);
+  // What the score rests on, and that it rates the evidence rather than predicting the outcome (ADR-020).
+  const under = d.coverage ? d.coverage.toUpperCase() : "OPPORTUNITY SCORE";
+  svg.push(`<text x="${cx}" y="${cy + r + 46}" text-anchor="middle" font-size="${textWidth(under, 15) + 2 * under.length > 300 ? 13 : 15}" font-weight="700" letter-spacing="2" fill="${T.muted}">${esc(under)}</text>`);
+  if (d.coverage) svg.push(`<text x="${cx}" y="${cy + r + 70}" text-anchor="middle" font-size="14" font-weight="500" fill="${T.muted}">${esc(SC.SCORE_NOTE_SHORT)}</text>`);
   // Footer.
   svg.push(`<rect x="${X}" y="${H - 66}" width="${W - 2 * X}" height="1.5" fill="url(#rule)"/>`);
   svg.push(`<text x="${X}" y="${H - 30}" font-size="16" font-weight="600" fill="${T.muted}">${esc(prettyDate(d.date))}</text>`);

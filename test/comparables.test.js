@@ -10,6 +10,7 @@ import path from "node:path";
 import { tmpDb } from "./helpers/tmp.js";
 import { startServer } from "./helpers/mcp-client.js";
 import { CRITERIA, FATAL_RISKS } from "../mcp/grounding.js";
+import { proceedCriteria } from "./helpers/evaluation.js";
 import * as CMP from "../mcp/comparables.js";
 
 let n = 0; const key = (p = "k") => `${p}-${process.pid}-${++n}-key`;
@@ -147,7 +148,6 @@ describe("the critique waits for the comparables, including a search for failure
 
 describe("the decision states the base rate, and PROCEED against a poor one must say what is different", () => {
   let t, company, srv, evalRef, critRef, findingId;
-  const scores = Object.fromEntries(CRITERIA.map((c) => [c, { score: 3, evidence_refs: [], unverified_assumption: true }]));
   const fatals = Object.fromEntries(FATAL_RISKS.map((r) => [r, false]));
   const decide = (extra) => srv.call("record_decision", { agent: "decision", idea: "lease risk reviews", outcome: "PROCEED", evaluation_ref: evalRef, critique_ref: critRef, idempotency_key: key("dec"), ...extra });
   before(async () => {
@@ -160,7 +160,7 @@ describe("the decision states the base rate, and PROCEED against a poor one must
     findingId = (await srv.call("record_research", { agent: "research", question: "What is different now?", claim: "New state rules require a written lease risk notice from 2027.", status: "supported", confidence: "medium", temporal: "current",
       sources: [{ url: "https://example.com/rule", retrieved_at: TODAY, tier: "primary", excerpt: "landlords must give a written notice", excerpt_kind: "verbatim" }], idempotency_key: key("rr") }, { as: "research" })).data.event_id;
     critRef = (await srv.call("record_critique", { agent: "critic", idea: "lease risk reviews", challenges: [{ dimension: "assumption", challenge: "Three of five similar products failed.", severity: "significant", missing_evidence_for: "why this one would last" }], overall_recommendation: "VALIDATE CHEAPLY", overall_rationale: "Poor base rate.", idempotency_key: key("crit") })).data?.event_id;
-    evalRef = (await srv.call("record_evaluation", { agent: "evaluator", idea: "lease risk reviews", summary: "Middling evidence throughout.", criteria: scores, fatal_risks: fatals, recommendation: "VALIDATE CHEAPLY", recommendation_rationale: "Most comparables failed.", idempotency_key: key("eval") })).data?.event_id;
+    evalRef = (await srv.call("record_evaluation", { agent: "evaluator", idea: "lease risk reviews", summary: "Middling evidence throughout.", criteria: proceedCriteria([findingId]), fatal_risks: fatals, recommendation: "VALIDATE CHEAPLY", recommendation_rationale: "Most comparables failed.", idempotency_key: key("eval") })).data?.event_id;
     assert.ok(critRef && evalRef);
   });
   after(async () => { await srv.stop(); t.cleanup(); });

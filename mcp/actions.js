@@ -26,7 +26,8 @@ import * as DL from "./data-lookups.js";
 import * as CMP from "./comparables.js";
 import { checkTerms, profileTexts } from "./providers/query-guard.js";
 import { execFile } from "node:child_process";
-import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
+import * as SC from "./scoring.js";
+import { today, todayUtc, tzOffsetMinutes, temporalFlags, summarizeFlags, validateFinding, RESEARCH_STATUS, evaluateCriteria, CRITERIA, FATAL_RISKS, EVALUATION_RECOMMENDATIONS, validateCritique, CRITIQUE_DIMENSIONS, CRITIQUE_SEVERITIES, CRITIQUE_RECOMMENDATIONS, validateDecision, DECISION_OUTCOMES, verifyContent, CONTENT_TYPES } from "./grounding.js";
 
 import { STATE, COMPANY, STORE_FILE, GATES_FILE, METHODS_DIR } from "./paths.js";
 // Publication boundary: deploy_site only STAGES a page here, under a file named by its SHA-256 digest.
@@ -410,6 +411,8 @@ server.registerTool("venture_status", {
     discovery: (() => { const c = done("record_candidates").at(-1)?.payload?.result; return c ? { stage: c.stage, candidates: c.count, kept: c.kept ?? [], finalists: c.finalists ?? c.kept ?? [], nothing_fits: c.summary?.nothing_fits ?? null } : null; })(),
     validation_report: fs.existsSync(path.join(ventureDir(id), "validation-report.md")) ? shownDir(path.join(ventureDir(id), "validation-report.md")) : null,
     decision: decision ? { outcome: decision.payload?.result?.outcome ?? decision.payload?.request_echo?.outcome ?? null, at: decision.ts } : null,
+    // The latest score as the report shows it (ADR-020): the line with its coverage, or why there is none.
+    score: (() => { const e = done("record_evaluation").at(-1); if (!e) return null; const v = SC.viewOfEvaluation(e); return { line: v.line, note: v.note, scoring_version: v.scoring_version, at: e.ts }; })(),
     pages: { staged: done("deploy_site").length, published: published ? { on_this_machine: published.on_this_machine ?? null, on_the_internet: published.on_the_internet ?? null } : null },
     emails: { batches_approved: done("send_email_batch").length, sends_recorded: done("record_sends").reduce((t, e) => t + (e.payload?.result?.recorded ?? 0), 0) },
     revenue_usd: Math.round(sum(p.revenue) * 100) / 100,
@@ -827,12 +830,13 @@ async function checkSource(s) {
   } catch (e) { return { http_status: null, body_hash: null, excerpt_match_pct: null, checked_at: today(), error: (e.name === "TimeoutError" ? "timeout" : String(e.message)).slice(0, 80) }; }
 }
 server.registerTool("record_research", {
-  description: "Record ONE research finding as an evidence-bearing event. supported/contradicted claims need ≥1 retrieved http(s) source with retrieved_at; unsupported/unknown claims must list the searches that were run. Never cite a source you did not retrieve in this run. Findings never become business outcomes.",
+  description: "Record ONE research finding as an evidence-bearing event. supported/contradicted claims need ≥1 retrieved http(s) source with retrieved_at; unsupported/unknown claims must list the searches that were run. none_found records a search that came back empty (no paying customers, no complaints, no regulation found): list the searches and, in searched_where, the places searched. Never cite a source you did not retrieve in this run. Findings never become business outcomes.",
   inputSchema: {
     agent: AGENT, question: z.string().min(3).max(300), claim: z.string().min(3).max(500),
-    status: z.enum(["supported", "contradicted", "unsupported", "unknown"]), confidence: z.enum(["high", "medium", "low"]),
+    status: z.enum(RESEARCH_STATUS), confidence: z.enum(["high", "medium", "low"]),
     temporal: z.enum(["current", "historical", "projection", "unverified_time_sensitive"]), as_of: z.string().optional(),
     sources: z.array(SOURCE).max(10).default([]), searches: z.array(z.string().min(3)).max(20).default([]), notes: z.string().max(1000).optional(),
+    searched_where: z.array(z.string().min(3).max(120)).max(20).optional().describe("For none_found (optional otherwise): the places searched, e.g. 'Shopify App Store reviews', 'r/msp', 'Atlassian Community', 'Product Hunt'"),
     measured: z.array(z.string().min(8).max(80)).max(5).optional().describe("event ids of successful data_lookup calls in this venture that the finding rests on. The server copies the provider, query, numbers and date from each lookup; a measured source ranks above any web page."),
     idempotency_key: KEY_REQUIRED,
   },
@@ -865,18 +869,20 @@ server.registerTool("record_research", {
   const source_details = sources.map((s, i) => ({ ...s, fetch: checks[i] }));
   return {
     result: { recorded: true, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, sources_reachable: reachable, sources_cited: sources.length, measured_cited: measured.length },
-    request_echo: { question: args.question, claim: args.claim, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, as_of: args.as_of ?? null, notes: args.notes ?? null, source_details },
+    request_echo: { question: args.question, claim: args.claim, status: args.status, confidence, confidence_adjusted_from: adjusted, temporal: args.temporal, as_of: args.as_of ?? null, notes: args.notes ?? null, source_details,
+      ...(args.searched_where?.length ? { searched_where: args.searched_where } : {}) },
     evidence: [
       ...measured.map((m) => ({ type: "measured", ref: m.lookup_id, hash: sha256(canonical(m.values ?? null)) })),
       ...args.sources.map((s, i) => ({ type: "source", ref: s.url, ...(checks[i].http_status === 200 && checks[i].body_hash ? { hash: checks[i].body_hash } : {}) })),
       ...args.searches.map((q) => ({ type: "search", ref: q })),
+      ...(args.searched_where ?? []).map((w) => ({ type: "searched_where", ref: w })),
     ],
   };
 } }));
 
 server.registerTool("list_research", {
   description: "List recorded research findings for the current sprint (or a given sprint id), newest first. Read-only.",
-  inputSchema: { sprint_id: z.string().optional(), status: z.enum(["supported", "contradicted", "unsupported", "unknown"]).optional(), limit: z.number().int().min(1).max(200).default(50) },
+  inputSchema: { sprint_id: z.string().optional(), status: z.enum(RESEARCH_STATUS).optional(), limit: z.number().int().min(1).max(200).default(50) },
 }, async ({ sprint_id, status, limit }) => {
   const sid = sprint_id ?? sprint();
   const all = store.events({ sprintId: sid ?? undefined, limit: 100_000 }).filter((e) => !sid || e.sprint_id === sid);
@@ -1101,15 +1107,34 @@ server.registerTool("list_comparables", {
 
 // ---------- evaluation (judgment layer) ----------
 
-const CRITERION_SCHEMA = z.object({
-  score: z.number().int().min(0).max(5).describe("0 = very weak, 5 = very strong"),
-  evidence_refs: z.array(z.string().min(1)).default([]).describe("Event IDs of supporting research findings, or empty if unverified_assumption=true"),
-  unverified_assumption: z.boolean().optional().describe("True if this criterion is scored from assumption, not from recorded research findings"),
-  notes: z.string().max(400).optional(),
-});
+// A criterion is known (a 0-5 score resting on cited findings) or not known (never researched). ADR-020.
+const CRITERION_SCHEMA = z.union([
+  z.object({
+    score: z.number().int().min(0).max(5).describe("0 = very weak, 5 = very strong (inverted criteria: 5 = none entrenched / simple / clean)"),
+    evidence_refs: z.array(z.string().min(1)).min(1).describe("Event ids of the findings, comparables or data lookups this score rests on (list_research, list_comparables). A finding whose search found nothing counts, and scores low where absence is bad"),
+    basis: z.enum(Object.keys(SC.WTP_BASIS)).optional().describe("willingness_to_pay only, required there: direct (max 5: pre-sale, deposit, signed commitment), same_offer (max 4: the same offer bought by the same kind of buyer at a comparable price), substitute (max 3: comparable buyers paying comparable prices for close substitutes), searched_none (max 1)"),
+    notes: z.string().max(400).optional(),
+  }).strict(),
+  z.object({
+    known: z.literal(false),
+    missing: z.string().min(10).max(300).describe("What research would settle it. Use this only for a question that was never researched"),
+  }).strict(),
+]);
+
+// What each event id cited by an evaluation is: evidence, a search that found nothing, or not an event of this venture.
+function refKinds(events) {
+  const kinds = new Map();
+  for (const e of events) {
+    if (e.kind !== "action" || e.lifecycle !== "succeeded") continue;
+    if (e.action === "record_research") kinds.set(e.id, ["supported", "contradicted"].includes(e.payload?.request_echo?.status) ? "evidence" : "searched_none");
+    else if (e.action === "record_comparable") kinds.set(e.id, "evidence");
+    else if (e.action === "data_lookup" && e.payload?.result?.ok === true) kinds.set(e.id, "evidence");
+  }
+  return (ref) => kinds.get(ref) ?? null;
+}
 
 server.registerTool("record_evaluation", {
-  description: "Record an opportunity evaluation scored against 13 criteria. Must be called by the evaluator agent only. Evidence refs must be event IDs from list_research. Fatal risks override aggregate scores and require REJECT.",
+  description: "Record an opportunity evaluation against the 14 criteria. Evaluator agent only, after the critique. Each criterion is either {score 0-5, evidence_refs (findings, comparables or lookups of this venture), basis for willingness_to_pay} or {known: false, missing} for a question that was never researched. The server computes the score from the known criteria only, refuses PROCEED unless the score is 60+, willingness_to_pay is 4+ and a reach criterion is 4+, and shows no score below 7 known criteria or without evidence on demand, payment and reach. Fatal risks require REJECT.",
   inputSchema: {
     agent: AGENT,
     idea: z.string().min(5).max(500).describe("The business idea being evaluated"),
@@ -1118,46 +1143,57 @@ server.registerTool("record_evaluation", {
     fatal_risks: z.object(Object.fromEntries(FATAL_RISKS.map((r) => [r, z.boolean()]))),
     recommendation: z.enum(EVALUATION_RECOMMENDATIONS),
     recommendation_rationale: z.string().min(10).max(1000),
+    rescore_of: z.string().min(8).max(80).optional().describe("When rescoring recorded findings (/genesis:rescore): the event id of the evaluation this one replaces"),
     idempotency_key: KEY_REQUIRED,
   },
 }, async (args) => act({ name: "record_evaluation", args, execute: () => {
-  const { errors, warnings, aggregate_score, score_sum, max_score } = evaluateCriteria(args);
-  if (errors.length) throw new Error(`INVALID evaluation: ${errors.join("; ")}`);
   // Require an active sprint and state machine ordering: critique must precede evaluation.
   const activeSprint = sprint();
   if (!activeSprint) throw new Error("no active sprint — call begin_sprint before record_evaluation");
-  const sprintEvents = store.events({ sprintId: activeSprint, limit: 100_000 });
+  const sprintEvents = store.events({ sprintId: activeSprint, limit: 100_000 }).filter((e) => e.sprint_id === activeSprint);
   // State machine: at least one critique must be recorded before evaluation is accepted.
   // This enforces critic independence — the critic cannot have seen evaluation scores if it ran first.
   const critiquesRecorded = sprintEvents.filter((e) => e.kind === "action" && e.action === "record_critique" && e.lifecycle === "succeeded");
   if (critiquesRecorded.length === 0) throw new Error("state machine violation: record_critique must be called before record_evaluation — the critic must form an independent view first");
-  const allResearch = sprintEvents
-    .filter((e) => e.kind === "action" && e.action === "record_research" && e.lifecycle === "succeeded")
-    .map((e) => e.id);
-  const allRefIds = Object.values(args.criteria).flatMap((c) => c.evidence_refs ?? []).filter((r) => r.length > 0);
-  const unknown = allRefIds.filter((r) => !allResearch.includes(r));
-  if (unknown.length) throw new Error(`INVALID evaluation: unknown research event IDs: ${unknown.join(", ")} — use list_research to verify event IDs`);
+  const priorEvals = sprintEvents.filter((e) => e.kind === "action" && e.action === "record_evaluation" && e.lifecycle === "succeeded");
+  let rescoreOf = null;
+  if (args.rescore_of) {
+    const hits = priorEvals.filter((e) => e.id.startsWith(args.rescore_of));
+    if (hits.length !== 1) throw new Error(`INVALID evaluation: rescore_of ${args.rescore_of} ${hits.length ? "matches more than one evaluation" : "is not an evaluation of this venture"} — use list_evaluations`);
+    rescoreOf = hits[0];
+  }
+  const { errors, warnings, aggregate_score, view, band, proceed_ok, proceed_blockers } = evaluateCriteria(args, { refKind: refKinds(sprintEvents) });
+  if (errors.length) throw new Error(`INVALID evaluation: ${errors.join("; ")}`);
+  const allRefIds = [...new Set(Object.values(args.criteria).flatMap((c) => c.evidence_refs ?? []))];
+  const previous = rescoreOf ? SC.viewOfEvaluation(rescoreOf) : null;
+  const scored = { scoring_version: 2, score: view.score, scorable: view.scorable, known_count: view.known_count, total: view.total, score_line: view.line, score_note: view.note,
+    missing_requirements: view.missing_requirements, not_known: view.not_known, band, proceed_ok, proceed_blockers,
+    ...(rescoreOf ? { rescore_of: rescoreOf.id, previous_score: previous.score, previous_line: previous.line } : {}) };
   return {
-    result: { recorded: true, recommendation: args.recommendation, aggregate_score, score_sum, max_score, warnings },
-    request_echo: { idea: args.idea, summary: args.summary, recommendation: args.recommendation, recommendation_rationale: args.recommendation_rationale, aggregate_score, score_sum, max_score, warnings },
-    evidence: allRefIds.map((r) => ({ type: "causation", ref: r })),
+    result: { recorded: true, recommendation: args.recommendation, aggregate_score, ...scored, warnings },
+    request_echo: { idea: args.idea, summary: args.summary, recommendation: args.recommendation, recommendation_rationale: args.recommendation_rationale, aggregate_score, ...scored, criteria: args.criteria, fatal_risks: args.fatal_risks, warnings },
+    evidence: [...allRefIds.map((r) => ({ type: "causation", ref: r })), ...(rescoreOf ? [{ type: "rescore_of", ref: rescoreOf.id }] : [])],
   };
 } }));
 
 server.registerTool("list_evaluations", {
-  description: "List recorded opportunity evaluations for the current sprint. Read-only.",
+  description: "List recorded opportunity evaluations for the current sprint, newest first, each with its score line (\"61 out of 100, based on 8 of 14 criteria\", or why there is no score), the criteria that are not known, the band the thresholds give, and the note that goes under the score. Read-only.",
   inputSchema: { sprint_id: z.string().optional(), limit: z.number().int().min(1).max(100).default(20) },
 }, async ({ sprint_id, limit }) => {
   const sid = sprint_id ?? sprint();
   if (!sid) return text({ today: today(), sprint_id: null, count: 0, evaluations: [], note: "no active sprint" });
   const rows = store.events({ sprintId: sid, limit: 100_000 })
-    .filter((e) => e.kind === "action" && e.action === "record_evaluation" && e.lifecycle === "succeeded");
-  const evals = rows.map((e) => ({
-    event_id: e.id, ts: e.ts,
-    claimed_agent: e.claimed_agent, authorized_by: e.payload.result?.authorized_by ?? null,
-    ...e.payload.request_echo,
-    evidence_refs: e.evidence.filter((x) => x.type === "causation").map((x) => x.ref),
-  }));
+    .filter((e) => e.sprint_id === sid && e.kind === "action" && e.action === "record_evaluation" && e.lifecycle === "succeeded");
+  const evals = rows.map((e) => {
+    const v = SC.viewOfEvaluation(e);
+    return {
+      event_id: e.id, ts: e.ts,
+      claimed_agent: e.claimed_agent, authorized_by: e.payload.result?.authorized_by ?? null,
+      ...e.payload.request_echo,
+      scoring_version: v.scoring_version, score_line: v.line, score_note: v.note,
+      evidence_refs: e.evidence.filter((x) => x.type === "causation").map((x) => x.ref),
+    };
+  });
   return text({ today: today(), sprint_id: sid, count: evals.length, evaluations: evals.slice(-limit).reverse() });
 });
 
@@ -1299,6 +1335,16 @@ server.registerTool("record_decision", {
       // The evaluation_ref must be from the new cycle, not from before the reject.
       if (!evalsAfterReject.map((e) => e.id).includes(args.evaluation_ref)) throw new Error(`PROCEED-after-REJECT: evaluation_ref must be from a new evaluation cycle (after ${priorRejects[priorRejects.length - 1].id})`);
     }
+  }
+  // The PROCEED floor (ADR-020), enforced in one direction only: PROCEED needs an evaluation on the current scale that
+  // clears it. Every other outcome stays the decision agent's judgment; a mismatch with the band is only a warning.
+  const evalEvent = evalEvents.find((e) => e.id === args.evaluation_ref);
+  const evalEcho = evalEvent.payload?.request_echo ?? {};
+  if (args.outcome === "PROCEED") {
+    if (evalEcho.scoring_version !== 2) throw new Error("INVALID decision: PROCEED needs an evaluation on the current scale (14 criteria, unknowns left out). This one is on the old scale: rescore the venture first (/genesis:rescore)");
+    if (!evalEcho.proceed_ok) throw new Error(`INVALID decision: PROCEED is not allowed by evaluation ${evalEvent.id}: ${(evalEcho.proceed_blockers ?? []).join("; ")}. Choose VALIDATE CHEAPLY, PIVOT or REJECT`);
+  } else if (evalEcho.scoring_version === 2 && evalEcho.band && evalEcho.band !== "NOT ENOUGH EVIDENCE" && evalEcho.band !== args.outcome) {
+    warnings.push(`the evaluation's score puts this in ${evalEcho.band}; the decision is ${args.outcome}, so the rationale should say why`);
   }
   const evidence = [
     { type: "causation", ref: args.evaluation_ref },

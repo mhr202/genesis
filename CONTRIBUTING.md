@@ -37,6 +37,10 @@ rebuilt `plugin/` with your change; a test fails if it is stale.
   domains.
 - **Keep it dependency-light.** The runtime uses Node built-ins plus the MCP SDK and zod, bundled into the plugin.
 - **Plain, specific wording** in user-facing text.
+- **Changing how ideas are judged?** If you change the evaluator or decision prompt, or the scoring in
+  `mcp/scoring.js`, say so in the pull request. `npm test` checks that the recorded judgment set still ranks the
+  known successes first; the maintainer reruns the set (`npm run judgment:check`) before a release
+  ([ADR-020](docs/decisions/ADR-020-evidence-coverage-scoring.md)).
 
 ## Reporting bugs
 Open an issue with what happened and how to reproduce it. For a security problem, follow [SECURITY.md](SECURITY.md)

@@ -18,6 +18,7 @@ import { correlationId } from "../mcp/common.js";
 import { today, CRITERIA, FATAL_RISKS } from "../mcp/grounding.js";
 import { tmpDb } from "./helpers/tmp.js";
 import { startServer, simulateHookGate } from "./helpers/mcp-client.js";
+import { unknownCriteria } from "./helpers/evaluation.js";
 
 const T = today();
 const MCP = (t) => `mcp__genesis-actions__${t}`;
@@ -30,7 +31,7 @@ function runHook(file, tool, tool_input, env = {}, extra = {}) {
 }
 let n = 0; const key = (p = "tb") => `${p}-${++n}-${process.pid}`;
 const finding = (k, q = "Is there demand?") => ({ agent: "research", question: q, claim: "No sourced evidence was found for this claim yet.", status: "unsupported", confidence: "low", temporal: "current", as_of: T, sources: [], searches: ["search one", "search two"], idempotency_key: k });
-const scores = (o = {}) => Object.fromEntries(CRITERIA.map((c) => [c, { score: o[c] ?? 1, evidence_refs: [], unverified_assumption: true }]));
+const scores = () => unknownCriteria();
 const noFatals = () => Object.fromEntries(FATAL_RISKS.map((r) => [r, false]));
 const critique = (k, idea) => ({ agent: "critic", idea, challenges: [{ dimension: "assumption", challenge: "The core demand assumption has no retrieved evidence behind it.", severity: "fatal", missing_evidence_for: "Any primary-source demand signal" }], overall_recommendation: "REJECT", overall_rationale: "Nothing here is grounded in retrieved evidence.", idempotency_key: k });
 const evaluation = (k, idea) => ({ agent: "evaluator", idea, summary: "Weak on every criterion; nothing is evidenced.", criteria: scores(), fatal_risks: noFatals(), recommendation: "REJECT", recommendation_rationale: "Aggregate score is far below any proceed threshold.", idempotency_key: k });

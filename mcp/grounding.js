@@ -1,3 +1,4 @@
+import { CRITERIA, evaluate } from "./scoring.js";
 // Deterministic grounding helpers: the authoritative date and a linter for time-sensitive or
 // unsourced claims in text. Pure functions — no I/O — so hooks, the server and tests share them.
 
@@ -69,24 +70,9 @@ export function summarizeFlags(flags) {
 
 // ── Opportunity evaluation ──────────────────────────────────────────────────────
 
-// The 13 criteria for evaluating a business opportunity. Each is scored 0-5.
-// Inverted criteria (lower raw risk = higher quality): operational_complexity,
-// regulatory_legal_risks. Score the opportunity quality, not the risk magnitude.
-export const CRITERIA = [
-  "customer_pain",
-  "demand_evidence",
-  "competitive_landscape",
-  "differentiation",
-  "willingness_to_pay",
-  "customer_acquisition_feasibility",
-  "distribution_channels",
-  "unit_economics",
-  "technical_feasibility",
-  "operational_complexity",
-  "regulatory_legal_risks",
-  "time_to_validation",
-  "defensibility",
-];
+// The criteria and the scoring live in mcp/scoring.js (ADR-020): 14 criteria scored 0-5 from evidence, or recorded
+// as not known; the score counts only the known ones. Re-exported here for the callers that import them from here.
+export { CRITERIA };
 
 // Fatal risks are boolean overrides: if any is true, the recommendation MUST be REJECT.
 export const FATAL_RISKS = [
@@ -97,33 +83,18 @@ export const FATAL_RISKS = [
 
 export const EVALUATION_RECOMMENDATIONS = ["PROCEED", "VALIDATE CHEAPLY", "PIVOT", "REJECT"];
 
-// Validates an opportunity evaluation and returns { errors, warnings, aggregate_score }.
-// evidence_refs in each criterion are expected to be existing research event IDs; the MCP
-// layer validates them against the store — this function only checks structure and logic.
-export function evaluateCriteria(ev) {
+// Validates an opportunity evaluation. opts.refKind tells the scorer what each cited event is (see scoring.js); the
+// MCP layer passes it, tests may leave it out. aggregate_score is the new score, or null when there is not enough
+// evidence to show one.
+export function evaluateCriteria(ev, opts = {}) {
   const errs = [];
   const warns = [];
-  if (!ev || typeof ev !== "object") return { errors: ["evaluation must be an object"], warnings: [], aggregate_score: 0 };
+  if (!ev || typeof ev !== "object") return { errors: ["evaluation must be an object"], warnings: [], aggregate_score: null };
 
   if (!ev.idea || typeof ev.idea !== "string" || ev.idea.trim().length < 5) errs.push("idea is required (min 5 chars)");
   if (!ev.summary || typeof ev.summary !== "string" || ev.summary.trim().length < 10) errs.push("summary is required (min 10 chars)");
   if (!EVALUATION_RECOMMENDATIONS.includes(ev.recommendation)) errs.push(`recommendation must be one of ${EVALUATION_RECOMMENDATIONS.join("|")}`);
   if (!ev.recommendation_rationale || typeof ev.recommendation_rationale !== "string" || ev.recommendation_rationale.trim().length < 10) errs.push("recommendation_rationale is required (min 10 chars)");
-
-  const criteria = ev.criteria;
-  if (!criteria || typeof criteria !== "object") {
-    errs.push("criteria object required with all 13 scores");
-    return { errors: errs, warnings: warns, aggregate_score: 0 };
-  }
-  let scoreSum = 0;
-  for (const name of CRITERIA) {
-    const c = criteria[name];
-    if (!c || typeof c !== "object") { errs.push(`criteria.${name} required`); continue; }
-    if (typeof c.score !== "number" || !Number.isInteger(c.score) || c.score < 0 || c.score > 5) errs.push(`criteria.${name}.score must be integer 0-5`);
-    else scoreSum += c.score;
-    if (!Array.isArray(c.evidence_refs)) errs.push(`criteria.${name}.evidence_refs must be an array (use [] and note "unverified_assumption" if no finding)`);
-    if (c.evidence_refs?.length === 0 && c.unverified_assumption !== true) warns.push(`criteria.${name} has no evidence_refs and unverified_assumption is not true`);
-  }
 
   const fatalRisks = ev.fatal_risks;
   let anyFatal = false;
@@ -137,11 +108,10 @@ export function evaluateCriteria(ev) {
     if (anyFatal && ev.recommendation !== "REJECT") errs.push("a fatal risk is flagged true — recommendation must be REJECT");
   }
 
-  const maxScore = CRITERIA.length * 5; // 65
-  const aggregate_score = Math.round((scoreSum / maxScore) * 100);
-  if (aggregate_score < 30 && ev.recommendation === "PROCEED") warns.push(`aggregate score ${aggregate_score}/100 is below 30 but recommendation is PROCEED — verify this is intentional`);
-
-  return { errors: errs, warnings: warns, aggregate_score, score_sum: scoreSum, max_score: maxScore };
+  const r = evaluate(ev, opts);
+  errs.push(...r.errors);
+  warns.push(...r.warnings);
+  return { errors: errs, warnings: warns, aggregate_score: r.view.score, score_sum: r.view.points, max_score: r.view.max_points, view: r.view, band: r.band, proceed_ok: r.proceed_ok, proceed_blockers: r.proceed_blockers };
 }
 
 // ── Content verification ─────────────────────────────────────────────────────────
@@ -295,7 +265,9 @@ export function validateCritique(cr) {
 
 // ── Research findings ────────────────────────────────────────────────────────────
 // Validation for research findings (shared by the MCP tool and tests).
-export const RESEARCH_STATUS = ["supported", "contradicted", "unsupported", "unknown"];
+// none_found: a search for something (paying customers, complaints, a regulation) that came back empty, recorded with
+// what was searched and where. It is evidence of absence, and the scorer treats it as known (ADR-020).
+export const RESEARCH_STATUS = ["supported", "contradicted", "unsupported", "unknown", "none_found"];
 export const CONFIDENCE = ["high", "medium", "low"];
 export const TEMPORAL = ["current", "historical", "projection", "unverified_time_sensitive"];
 export const TIERS = ["primary", "secondary", "tertiary"];
@@ -342,6 +314,9 @@ export function validateFinding(f, t = today()) {
     if (f.confidence === "high" && !sources.some((s) => ["measured", "primary"].includes(s?.tier)) && strong.length < 2) errs.push("high confidence needs a measured or primary source, or two independent primary/secondary sources");
     if (f.status === "contradicted" && sources.length && strong.length === 0) errs.push("contradicted needs a primary or secondary source; with tertiary sources only, record unknown");
   }
-  if (["unsupported", "unknown"].includes(f.status) && searches.length === 0) errs.push(`${f.status} claims must list the searches that were run`);
+  if (["unsupported", "unknown", "none_found"].includes(f.status) && searches.length === 0) errs.push(`${f.status} claims must list the searches that were run`);
+  const where = Array.isArray(f.searched_where) ? f.searched_where : [];
+  for (const w of where) if (typeof w !== "string" || w.trim().length < 3) errs.push("each searched_where entry must name a place searched (a site, directory, database or forum)");
+  if (f.status === "none_found" && where.length === 0) errs.push("none_found needs searched_where: the places searched (sites, directories, databases, forums), not only the queries");
   return errs;
 }
