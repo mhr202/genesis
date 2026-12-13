@@ -6,6 +6,7 @@ import path from "node:path";
 import { tmpDb } from "./helpers/tmp.js";
 import { startServer } from "./helpers/mcp-client.js";
 import { renderVerdictCard, collectCardData, goalMath, fitLine, textWidth, W, H, REPO } from "../mcp/verdict-card.js";
+import { today } from "../mcp/grounding.js";
 
 const base = { idea: "A paid weekly newsletter for solo accountants", verdict: "VALIDATE CHEAPLY", score: 45, findings: 14, sourced: 12, unsupported: 2, date: "2026-12-11", lines: [] };
 const ideaText = (svg) => /font-weight="800"[^>]*>([^<]*)<\/text>/.exec(svg)[1];
@@ -98,7 +99,7 @@ describe("render_verdict_card", () => {
     srv = startServer({ stateDir: t.dir, companyDir: company, env: { GENESIS_SESSION_ID: "chat-card", GENESIS_PNG: "off" } });
     sid = (await srv.call("begin_sprint", { agent: "atlas", name: "Card test", idea: "Lease risk reviews for small landlords", operating_mode: "validate", run_mode: "simulated", spend_cap_usd: 0 })).data.sprint_id;
     await srv.call("record_research", { agent: "research", question: "Is there demand?", claim: "Landlords pay for lease reviews", status: "supported", confidence: "medium", temporal: "current",
-      sources: [{ url: "https://example.com/a", title: "A", retrieved_at: "2026-12-11", tier: "primary", excerpt: "landlords pay for reviews", excerpt_kind: "verbatim" }], idempotency_key: key("rr") });
+      sources: [{ url: "https://example.com/a", title: "A", retrieved_at: today(), tier: "primary", excerpt: "landlords pay for reviews", excerpt_kind: "verbatim" }], idempotency_key: key("rr") });
   });
   after(async () => { await srv.stop(); t.cleanup(); });
 

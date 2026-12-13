@@ -9,6 +9,7 @@
 //  8. one score scale (out of 100), and no ids in what is meant for the chat.
 // The founder in most tests: part time, $2,000 budget, income within 30 days, software skills, no audience.
 import { test, describe, before, after } from "node:test";
+import { today } from "../mcp/grounding.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +24,7 @@ const PROFILE = { commitment: "part_time", model: "commercial", business_types: 
   risk: "low", customers: ["any"], country: "United States", fields: ["software"], reach: ["Nobody yet"], skills: ["software"], wont_do: ["nothing"] };
 const finding = (claim, { status = "supported", question = "Signal (spending): what do owners already pay freelancers for?", temporal = "current" } = {}) => ({
   agent: "research", question, claim, status, confidence: "medium", temporal,
-  sources: status === "supported" ? [{ url: "https://example.com/jobs", title: "Jobs", retrieved_at: "2026-12-11", tier: "primary", excerpt: "posted 40 times this month", excerpt_kind: "verbatim" }] : [],
+  sources: status === "supported" ? [{ url: "https://example.com/jobs", title: "Jobs", retrieved_at: today(), tier: "primary", excerpt: "posted 40 times this month", excerpt_kind: "verbatim" }] : [],
   searches: status === "supported" ? [] : ["query tried"], idempotency_key: key("rr"),
 });
 const FIT = { kind: "software", model: "commercial", customer: "businesses", startup_cost_usd: 100, hours_per_week: 10, revenue_path: "monthly subscription", involves: [], skills_required: ["software"] };
